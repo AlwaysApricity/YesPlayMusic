@@ -418,6 +418,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsAppearance => 'Apariencia';
 
   @override
+  String get settingsThemeMode => 'Tema';
+
+  @override
+  String get themeModeDark => 'Oscuro';
+
+  @override
+  String get themeModeLight => 'Claro';
+
+  @override
+  String get themeModeSystem => 'Seguir al sistema';
+
+  @override
+  String get shortcutFullscreenReserved =>
+      'F11 está reservada para la pantalla completa';
+
+  @override
   String get settingsLyrics => 'Letras';
 
   @override

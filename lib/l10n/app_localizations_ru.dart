@@ -418,6 +418,22 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsAppearance => 'Внешний вид';
 
   @override
+  String get settingsThemeMode => 'Тема';
+
+  @override
+  String get themeModeDark => 'Тёмная';
+
+  @override
+  String get themeModeLight => 'Светлая';
+
+  @override
+  String get themeModeSystem => 'Как в системе';
+
+  @override
+  String get shortcutFullscreenReserved =>
+      'F11 используется для полноэкранного режима';
+
+  @override
   String get settingsLyrics => 'Тексты песен';
 
   @override

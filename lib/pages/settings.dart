@@ -374,6 +374,23 @@ class _Appearance extends StatelessWidget {
     final currentLang = AppLanguage.byCode(app.lang);
     return Column(
       children: [
+        _row(
+          64,
+          l.settingsThemeMode,
+          _Pick(
+            label: _appearanceName(l, app.appearance),
+            items: [
+              for (final mode in AppearanceMode.values)
+                MenuItem(
+                  '',
+                  _appearanceName(l, mode),
+                  checked: app.appearance == mode,
+                  onTap: () => app.setAppearance(mode),
+                ),
+            ],
+          ),
+        ),
+        _rule(),
         Padding(
           padding: const EdgeInsets.only(top: 10, bottom: 10),
           child: _row(
@@ -492,6 +509,13 @@ class _Appearance extends StatelessWidget {
     );
   }
 }
+
+String _appearanceName(AppLocalizations l, AppearanceMode mode) =>
+    switch (mode) {
+      AppearanceMode.dark => l.themeModeDark,
+      AppearanceMode.light => l.themeModeLight,
+      AppearanceMode.system => l.themeModeSystem,
+    };
 
 String _libraryDefaultTabName(AppLocalizations l, LibraryDefaultTab tab) =>
     switch (tab) {

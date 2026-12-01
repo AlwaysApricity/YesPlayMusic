@@ -703,7 +703,8 @@ class _ShortcutEditorPopoverState extends State<_ShortcutEditorPopover> {
   }
 
   bool get _canConfirm {
-    if (_key == null) return false;
+    final draft = _draft;
+    if (draft == null || draft.isReserved) return false;
     if (widget.scope == ShortcutScope.global && !_hasModifier) return false;
     return true;
   }
@@ -898,7 +899,10 @@ class _ShortcutEditorPopoverState extends State<_ShortcutEditorPopover> {
               spaceLabel: l.shortcutSpaceKey,
               onSelect: (k) => setState(() => _key = k),
             ),
-          if (hasConflict) ...[
+          if (_draft?.isReserved ?? false) ...[
+            const SizedBox(height: 12),
+            tx(l.shortcutFullscreenReserved, 12, c: P.muted, lines: 2),
+          ] else if (hasConflict) ...[
             const SizedBox(height: 12),
             Container(
               key: const ValueKey('shortcut-conflict-banner'),

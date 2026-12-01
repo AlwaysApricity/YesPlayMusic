@@ -27,7 +27,7 @@ import 'updater.dart';
 const _window = MethodChannel('yesplaymusic/window');
 
 /// Tells the native side whether closing the window should keep the app running,
-/// plus the localized tray menu labels (Windows). Only sends when something changed.
+/// plus the frame colors and localized tray menu labels on Windows.
 String? _sentWindowPrefs;
 void _syncWindowPrefs(bool keepRunning, AppLocalizations l) {
   final args = {
@@ -35,6 +35,9 @@ void _syncWindowPrefs(bool keepRunning, AppLocalizations l) {
     'show': l.trayShowWindow,
     'quit': l.trayQuit,
     if (Platform.isWindows) ...{
+      'dark': P.dark,
+      'captionColor': P.ground.toARGB32() & 0xFFFFFF,
+      'captionTextColor': P.ink.toARGB32() & 0xFFFFFF,
       'play': l.actionPlay,
       'pause': l.actionPause,
       'prev': l.actionPrev,
@@ -71,17 +74,21 @@ class DragWindow extends StatelessWidget {
 /// Window state the native side reports (Windows only).
 final _maximized = ValueNotifier(false);
 final _active = ValueNotifier(true);
+final _fullscreen = ValueNotifier(false);
 
 void _applyWindowState(Object? state) {
   if (state is! Map) return;
   _maximized.value = state['maximized'] == true;
   _active.value = state['active'] != false;
+  _fullscreen.value = state['fullscreen'] == true;
 }
 
 /// Minimize, maximize and close for Windows, where the app draws its own title bar.
 /// Sized and styled like the Windows 11 caption buttons (46 × 32, Segoe glyphs).
 class WindowButtons extends StatefulWidget {
-  const WindowButtons({super.key});
+  const WindowButtons({super.key, required this.onDark});
+
+  final bool onDark;
 
   static bool get shown => Platform.isWindows;
 
@@ -111,29 +118,35 @@ class _WindowButtonsState extends State<WindowButtons> {
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
+    final ink = widget.onDark ? Palette.darkPalette.ink : P.ink;
     return ListenableBuilder(
-      listenable: Listenable.merge([_maximized, _active]),
-      builder: (context, _) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _CaptionButton(
-            glyph: '\uE921',
-            label: l.windowMinimize,
-            onTap: () => _window.invokeMethod('minimize'),
-          ),
-          _CaptionButton(
-            glyph: _maximized.value ? '\uE923' : '\uE922',
-            label: _maximized.value ? l.windowRestore : l.windowMaximize,
-            onTap: () => _window.invokeMethod('zoom'),
-          ),
-          _CaptionButton(
-            glyph: '\uE8BB',
-            label: l.actionClose,
-            close: true,
-            onTap: () => _window.invokeMethod('close'),
-          ),
-        ],
-      ),
+      listenable: Listenable.merge([_maximized, _active, _fullscreen]),
+      builder: (context, _) => _fullscreen.value
+          ? const SizedBox.shrink()
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CaptionButton(
+                  glyph: '\uE921',
+                  label: l.windowMinimize,
+                  ink: ink,
+                  onTap: () => _window.invokeMethod('minimize'),
+                ),
+                _CaptionButton(
+                  glyph: _maximized.value ? '\uE923' : '\uE922',
+                  label: _maximized.value ? l.windowRestore : l.windowMaximize,
+                  ink: ink,
+                  onTap: () => _window.invokeMethod('zoom'),
+                ),
+                _CaptionButton(
+                  glyph: '\uE8BB',
+                  label: l.actionClose,
+                  ink: ink,
+                  close: true,
+                  onTap: () => _window.invokeMethod('close'),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -142,11 +155,13 @@ class _CaptionButton extends StatelessWidget {
   const _CaptionButton({
     required this.glyph,
     required this.label,
+    required this.ink,
     required this.onTap,
     this.close = false,
   });
 
   final String glyph, label;
+  final Color ink;
   final VoidCallback onTap;
   final bool close;
 
@@ -168,7 +183,7 @@ class _CaptionButton extends StatelessWidget {
               ? _red
               : const Color(0x00000000);
         } else {
-          bg = P.ink.withValues(
+          bg = ink.withValues(
             alpha: pressed
                 ? 0.04
                 : hover
@@ -178,7 +193,7 @@ class _CaptionButton extends StatelessWidget {
         }
         final fg = close && (hover || pressed)
             ? const Color(0xFFFFFFFF)
-            : P.ink.withValues(alpha: _active.value ? 1 : 0.4);
+            : ink.withValues(alpha: _active.value ? 1 : 0.4);
         return Container(
           width: 46,
           height: 32,
@@ -272,7 +287,11 @@ class Shell extends StatelessWidget {
           ),
           // Windows has no system title bar; the caption buttons sit above every page
           if (WindowButtons.shown)
-            const Positioned(top: 0, right: 0, child: WindowButtons()),
+            Positioned(
+              top: 0,
+              right: 0,
+              child: WindowButtons(onDark: full || app.npOpen),
+            ),
         ],
       ),
     );

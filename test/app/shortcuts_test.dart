@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:yesplaymusic/global_shortcuts.dart';
@@ -288,6 +290,31 @@ void main() {
   });
 
   group('ShortcutHandler dynamic in-app dispatch', () {
+    testWidgets('Windows F11 toggles fullscreen once per key press', (t) async {
+      final app = AppState();
+      final handler = ShortcutHandler(app)..attach();
+      const channel = MethodChannel('yesplaymusic/window');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final methods = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        methods.add(call.method);
+        return null;
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(channel, null);
+        handler.detach();
+        app.dispose();
+      });
+
+      await t.sendKeyDownEvent(LogicalKeyboardKey.f11);
+      await t.sendKeyRepeatEvent(LogicalKeyboardKey.f11);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.f11);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.f11);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.f11);
+      expect(methods, ['toggleFullscreen', 'toggleFullscreen']);
+    }, skip: !Platform.isWindows);
+
     testWidgets('uses customized in-app binding and respects editingShortcut', (
       t,
     ) async {

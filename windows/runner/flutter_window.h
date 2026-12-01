@@ -22,6 +22,8 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  void SaveFrame();
+
  protected:
   // Win32Window:
   bool OnCreate() override;
@@ -55,8 +57,19 @@ class FlutterWindow : public Win32Window {
   // Last state sent over |window_channel_|, so it's only sent on change.
   bool maximized_ = false;
   bool active_ = true;
+  bool reported_fullscreen_ = false;
+  bool fullscreen_ = false;
+  bool changing_fullscreen_ = false;
+  WINDOWPLACEMENT windowed_placement_{};
+  RECT windowed_rect_{};
+  RECT windowed_work_area_{};
 
+  flutter::EncodableValue WindowState() const;
+  static LRESULT CALLBACK ViewProc(HWND view, UINT message, WPARAM wparam,
+                                  LPARAM lparam, UINT_PTR id, DWORD_PTR data);
   void SendWindowState(bool active);
+  void ApplyWindowAppearance(const flutter::EncodableMap& prefs);
+  void ToggleFullscreen();
   void OnPlaybackStateChanged(const MediaPlaybackState& state);
 
   // Settings → "keep running after closing the window" (sent by Dart as

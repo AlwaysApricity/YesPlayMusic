@@ -291,6 +291,46 @@ void main() {
     expect(find.text(L.settingsReplayGainHint), findsOneWidget);
   });
 
+  testWidgets('switches themes from General and restores the selection', (
+    t,
+  ) async {
+    final prefsFile = File(p.join(AppState.supportDir(), 'prefs.json'));
+    addTearDown(() {
+      if (!prefsFile.existsSync()) return;
+      final prefs = jsonDecode(prefsFile.readAsStringSync()) as Map;
+      prefs.remove('appearance');
+      prefsFile.writeAsStringSync(jsonEncode(prefs));
+    });
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    app.open('/settings');
+    await boot(t, width: 1440);
+    expect(app.appearance, AppearanceMode.dark);
+
+    Future<void> select(String current, String next) async {
+      await t.tap(find.text(current));
+      await _frames(t);
+      await t.tap(find.text(next).last);
+      await _frames(t);
+    }
+
+    await select(L.themeModeDark, L.themeModeLight);
+    expect(P, Palette.lightPalette);
+    expect(accent, swatchesLight[app.swatch]);
+
+    await select(L.themeModeLight, L.themeModeSystem);
+    expect(P, Palette.darkPalette);
+    final restarted = AppState();
+    try {
+      expect(restarted.appearance, AppearanceMode.system);
+      expect(restarted.isDark, isTrue);
+      t.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+      expect(restarted.isDark, isFalse);
+    } finally {
+      restarted.dispose();
+    }
+  });
+
   testWidgets('restores the selected accent color after restart', (t) async {
     Future<void> openSettings(AppState state) async {
       state.open('/settings');

@@ -739,8 +739,8 @@ void _openActionDialog(
                     padding: const EdgeInsets.all(32),
                     decoration: squircle(
                       28,
-                      color: const Color(0xFF1C1C1F),
-                      side: BorderSide(color: wa(0.08)),
+                      color: P.dark ? const Color(0xFF1C1C1F) : P.surface,
+                      side: BorderSide(color: P.dark ? wa(0.08) : ba(0.08)),
                       shadows: [
                         BoxShadow(
                           color: ba(0.6),
@@ -768,7 +768,7 @@ void _openActionDialog(
                               shape: BoxShape.circle,
                               color: danger
                                   ? const Color(0x29E5484D)
-                                  : wa(0.08),
+                                  : (P.dark ? wa(0.08) : ba(0.06)),
                             ),
                             child: Ico(icon, size: 24),
                           ),
@@ -784,7 +784,12 @@ void _openActionDialog(
                           CjkText(
                             message,
                             textAlign: TextAlign.center,
-                            style: ts(14, w: w500, c: wa(0.6), h: 22 / 14),
+                            style: ts(
+                              14,
+                              w: w500,
+                              c: P.dark ? wa(0.6) : P.muted,
+                              h: 22 / 14,
+                            ),
                           ),
                         ],
                         if (content != null) ...[
@@ -879,7 +884,7 @@ Future<String?> askName(
         Container(
           height: 48,
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: squircle(24, color: wa(0.08)),
+          decoration: squircle(24, color: P.dark ? wa(0.08) : ba(0.06)),
           child: Row(
             children: [
               Expanded(
@@ -902,7 +907,7 @@ Future<String?> askName(
                   '${ctrl.text.characters.length} / $maxLength',
                   12,
                   w: w600,
-                  c: wa(0.35),
+                  c: P.dark ? wa(0.35) : P.faint,
                   tnum: true,
                 ),
               ),
@@ -911,7 +916,7 @@ Future<String?> askName(
         ),
         if (hint != null) ...[
           const SizedBox(height: 10),
-          tx(hint, 12, w: w500, c: wa(0.4)),
+          tx(hint, 12, w: w500, c: P.dark ? wa(0.4) : P.faint),
         ],
       ],
     ),

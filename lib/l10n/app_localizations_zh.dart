@@ -416,6 +416,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsAppearance => '外观';
 
   @override
+  String get settingsThemeMode => '外观模式';
+
+  @override
+  String get themeModeDark => '深色';
+
+  @override
+  String get themeModeLight => '浅色';
+
+  @override
+  String get themeModeSystem => '跟随系统';
+
+  @override
+  String get shortcutFullscreenReserved => 'F11 已用于切换全屏';
+
+  @override
   String get settingsLyrics => '歌词';
 
   @override
@@ -2393,6 +2408,21 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsAppearance => '外觀';
+
+  @override
+  String get settingsThemeMode => '外觀模式';
+
+  @override
+  String get themeModeDark => '深色';
+
+  @override
+  String get themeModeLight => '淺色';
+
+  @override
+  String get themeModeSystem => '跟隨系統';
+
+  @override
+  String get shortcutFullscreenReserved => 'F11 已用於切換全螢幕';
 
   @override
   String get settingsLyrics => '歌詞';

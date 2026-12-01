@@ -416,6 +416,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAppearance => '外観';
 
   @override
+  String get settingsThemeMode => 'テーマ';
+
+  @override
+  String get themeModeDark => 'ダーク';
+
+  @override
+  String get themeModeLight => 'ライト';
+
+  @override
+  String get themeModeSystem => 'システムに従う';
+
+  @override
+  String get shortcutFullscreenReserved => 'F11 は全画面表示の切り替えに使用されます';
+
+  @override
   String get settingsLyrics => '歌詞';
 
   @override

@@ -1,6 +1,7 @@
 #include "flutter_window.h"
 
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <flutter/standard_method_codec.h>
 #include <flutter_windows.h>
 #include <shellapi.h>
@@ -132,14 +133,17 @@ int FrameThickness(HWND hwnd) {
          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
 }
 
+}  // namespace
+
 // The Flutter view covers the whole client area, so it gets hit tests first.
 // Along the top edge it passes them through to the top-level window, which
 // answers HTTOP and friends so the edge resizes like a normal title bar.
-LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam,
-                          LPARAM lparam, UINT_PTR, DWORD_PTR) {
-  if (message == WM_NCHITTEST) {
-    HWND top = GetAncestor(hwnd, GA_ROOT);
-    if (!IsZoomed(top)) {
+LRESULT CALLBACK FlutterWindow::ViewProc(HWND hwnd, UINT message, WPARAM wparam,
+                                         LPARAM lparam, UINT_PTR, DWORD_PTR data) {
+  auto* window = reinterpret_cast<FlutterWindow*>(data);
+  if (message == WM_NCHITTEST && !window->fullscreen_) {
+    HWND top = window->GetHandle();
+    if (top && !IsZoomed(top)) {
       POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
       ScreenToClient(top, &pt);
       if (pt.y < FrameThickness(top)) return HTTRANSPARENT;
@@ -147,8 +151,6 @@ LRESULT CALLBACK ViewProc(HWND hwnd, UINT message, WPARAM wparam,
   }
   return DefSubclassProc(hwnd, message, wparam, lparam);
 }
-
-}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -173,7 +175,7 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   HWND view = flutter_controller_->view()->GetNativeWindow();
   SetChildContent(view);
-  SetWindowSubclass(view, ViewProc, 1, 0);
+  SetWindowSubclass(view, ViewProc, 1, reinterpret_cast<DWORD_PTR>(this));
   taskbar_controls_ = std::make_unique<TaskbarControls>(GetHandle());
   media_session_ = std::make_unique<WindowsMediaSession>(
       GetHandle(), flutter_controller_->engine()->messenger(),
@@ -193,10 +195,16 @@ bool FlutterWindow::OnCreate() {
         const std::string& method = call.method_name();
         if (method == "startDrag") {
           // Hands the drag to Windows, which also does Aero Snap.
-          ReleaseCapture();
-          SendMessage(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+          if (!fullscreen_) {
+            ReleaseCapture();
+            SendMessage(hwnd, WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0);
+          }
         } else if (method == "zoom") {
-          ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+          if (!fullscreen_) {
+            ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
+          }
+        } else if (method == "toggleFullscreen") {
+          ToggleFullscreen();
         } else if (method == "minimize") {
           ShowWindow(hwnd, SW_MINIMIZE);
         } else if (method == "close") {
@@ -205,6 +213,7 @@ bool FlutterWindow::OnCreate() {
         } else if (method == "prefs") {
           if (const auto* args =
                   std::get_if<flutter::EncodableMap>(call.arguments())) {
+            ApplyWindowAppearance(*args);
             AssignString(*args, "show", tray_show_label_);
             AssignString(*args, "quit", tray_quit_label_);
             AssignString(*args, "play", tray_play_label_);
@@ -226,12 +235,7 @@ bool FlutterWindow::OnCreate() {
             SetKeepRunning(on && *on);
           }
         } else if (method == "state") {
-          result->Success(flutter::EncodableValue(flutter::EncodableMap{
-              {flutter::EncodableValue("maximized"),
-               flutter::EncodableValue(maximized_)},
-              {flutter::EncodableValue("active"),
-               flutter::EncodableValue(active_)},
-          }));
+          result->Success(WindowState());
           return;
         } else {
           result->NotImplemented();
@@ -290,20 +294,110 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+flutter::EncodableValue FlutterWindow::WindowState() const {
+  return flutter::EncodableValue(flutter::EncodableMap{
+      {flutter::EncodableValue("maximized"), flutter::EncodableValue(maximized_)},
+      {flutter::EncodableValue("active"), flutter::EncodableValue(active_)},
+      {flutter::EncodableValue("fullscreen"), flutter::EncodableValue(fullscreen_)},
+  });
+}
+
 void FlutterWindow::SendWindowState(bool active) {
   HWND hwnd = GetHandle();
   if (!window_channel_ || !hwnd) return;
   const bool maximized = IsZoomed(hwnd) != 0;
-  if (maximized == maximized_ && active == active_) return;
+  if (maximized == maximized_ && active == active_ &&
+      fullscreen_ == reported_fullscreen_) {
+    return;
+  }
   maximized_ = maximized;
   active_ = active;
+  reported_fullscreen_ = fullscreen_;
   window_channel_->InvokeMethod(
-      "state", std::make_unique<flutter::EncodableValue>(flutter::EncodableMap{
-                   {flutter::EncodableValue("maximized"),
-                    flutter::EncodableValue(maximized_)},
-                   {flutter::EncodableValue("active"),
-                    flutter::EncodableValue(active_)},
-               }));
+      "state", std::make_unique<flutter::EncodableValue>(WindowState()));
+}
+
+void FlutterWindow::SaveFrame() {
+  if (!fullscreen_) SaveWindowFrame(GetHandle());
+}
+
+void FlutterWindow::ApplyWindowAppearance(const flutter::EncodableMap& prefs) {
+  HWND hwnd = GetHandle();
+  if (const auto* value = Lookup(prefs, "dark")) {
+    if (const auto* dark = std::get_if<bool>(value)) {
+      const BOOL enabled = *dark;
+      if (FAILED(DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                                       &enabled, sizeof(enabled)))) {
+        // Older Windows 10 builds use the previous dark-frame attribute.
+        DwmSetWindowAttribute(hwnd, 19, &enabled, sizeof(enabled));
+      }
+    }
+  }
+  // Explicit colors keep the native frame in sync with the app even when the
+  // selected theme differs from Windows. Windows 11 supports these attributes.
+  const auto set_color = [&](const char* key, DWORD attribute) {
+    if (const auto* value = Lookup(prefs, key)) {
+      if (const auto* rgb = std::get_if<int32_t>(value)) {
+        const COLORREF color = RGB(*rgb >> 16, *rgb >> 8, *rgb);
+        DwmSetWindowAttribute(hwnd, attribute, &color, sizeof(color));
+      }
+    }
+  };
+  set_color("captionColor", DWMWA_CAPTION_COLOR);
+  set_color("captionColor", DWMWA_BORDER_COLOR);
+  set_color("captionTextColor", DWMWA_TEXT_COLOR);
+}
+
+void FlutterWindow::ToggleFullscreen() {
+  HWND hwnd = GetHandle();
+  if (!hwnd || IsIconic(hwnd) || changing_fullscreen_) return;
+  const bool enter = !fullscreen_;
+  MONITORINFO monitor{};
+  monitor.cbSize = sizeof(monitor);
+  if (enter) {
+    windowed_placement_.length = sizeof(windowed_placement_);
+    if (!GetWindowPlacement(hwnd, &windowed_placement_) ||
+        !GetWindowRect(hwnd, &windowed_rect_) ||
+        !GetMonitorInfo(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST),
+                        &monitor)) {
+      return;
+    }
+    SaveFrame();
+    windowed_work_area_ = monitor.rcWork;
+  }
+
+  const bool restore_placement =
+      !enter &&
+      (!GetMonitorInfo(MonitorFromRect(&windowed_rect_, MONITOR_DEFAULTTONULL),
+                       &monitor) ||
+       (windowed_placement_.showCmd == SW_SHOWMAXIMIZED &&
+        !EqualRect(&windowed_work_area_, &monitor.rcWork)));
+  changing_fullscreen_ = true;
+  BOOL disable_transitions = TRUE;
+  DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED,
+                        &disable_transitions, sizeof(disable_transitions));
+  fullscreen_ = enter;
+
+  // WM_NCCALCSIZE switches the frame without changing the window style.
+  // Keeping WS_MAXIMIZE also lets us restore the bounds without re-showing
+  // the window. WM_SIZE resizes the Flutter child inside the same call.
+  if (restore_placement) {
+    SetWindowPlacement(hwnd, &windowed_placement_);
+  } else {
+    const RECT& bounds = enter ? monitor.rcMonitor : windowed_rect_;
+    SetWindowPos(hwnd, nullptr, bounds.left, bounds.top,
+                 bounds.right - bounds.left, bounds.bottom - bounds.top,
+                 SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE |
+                     SWP_FRAMECHANGED | SWP_NOCOPYBITS);
+  }
+
+  // An identical client size does not send WM_SIZE.
+  SendWindowState(active_);
+  changing_fullscreen_ = false;
+  disable_transitions = FALSE;
+  DwmSetWindowAttribute(hwnd, DWMWA_TRANSITIONS_FORCEDISABLED,
+                        &disable_transitions, sizeof(disable_transitions));
+  SetTimer(hwnd, kSaveFrameTimer, kSaveFrameDelayMs, nullptr);
 }
 
 void FlutterWindow::OnPlaybackStateChanged(const MediaPlaybackState& state) {
@@ -614,7 +708,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       // Quitting, from the tray or with the window closed: still the frame it
       // had when visible, unless it was minimized or maximized.
       KillTimer(hwnd, kSaveFrameTimer);
-      SaveWindowFrame(hwnd);
+      SaveFrame();
       UnregisterAllHotkeys();
       RemoveTrayIcon();
       break;
@@ -626,11 +720,53 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_TIMER:
       if (wparam == kSaveFrameTimer) {
         KillTimer(hwnd, kSaveFrameTimer);
-        SaveWindowFrame(hwnd);
+        SaveFrame();
         return 0;
       }
       break;
+    case WM_WINDOWPOSCHANGING:
+      if (changing_fullscreen_) {
+        // SetWindowPlacement also needs the frame recalculated. Allow Windows
+        // to repaint the desktop and taskbar exposed as the window shrinks.
+        auto* pos = reinterpret_cast<WINDOWPOS*>(lparam);
+        pos->flags |= SWP_FRAMECHANGED | SWP_NOCOPYBITS;
+      }
+      break;
+    case WM_NCPAINT:
+      // Flutter draws this caption. Letting GDI paint it as well flashes
+      // the classic Windows caption colors on resize and activation.
+      if (!IsIconic(hwnd)) return 0;
+      break;
+    case WM_NCACTIVATE:
+      if (!IsIconic(hwnd)) {
+        return DefWindowProc(hwnd, message, wparam, -1);
+      }
+      break;
+    case WM_SYSCOMMAND:
+      if (fullscreen_) {
+        const WPARAM command = wparam & 0xFFF0;
+        if (command == SC_MOVE || command == SC_SIZE ||
+            command == SC_MAXIMIZE ||
+            (command == SC_RESTORE && !IsIconic(hwnd))) {
+          return 0;
+        }
+      }
+      break;
     case WM_NCCALCSIZE: {
+      if (fullscreen_) {
+        RECT& client = wparam
+                           ? reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam)->rgrc[0]
+                           : *reinterpret_cast<RECT*>(lparam);
+        MONITORINFO monitor{};
+        monitor.cbSize = sizeof(monitor);
+        if (GetMonitorInfo(MonitorFromRect(&client, MONITOR_DEFAULTTONEAREST),
+                           &monitor)) {
+          // Windows can retain the invisible margins of a maximized HWND.
+          // Keep the Flutter viewport on the display itself.
+          IntersectRect(&client, &client, &monitor.rcMonitor);
+        }
+        return 0;
+      }
       // Drop the title bar but keep the frame on the other three sides, so the
       // window keeps its resize edges, shadow and rounded corners.
       if (!wparam) break;
@@ -643,6 +779,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return 0;
     }
     case WM_NCHITTEST: {
+      if (fullscreen_) return HTCLIENT;
       LRESULT hit = DefWindowProc(hwnd, message, wparam, lparam);
       if (hit != HTCLIENT || IsZoomed(hwnd)) return hit;
       POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
@@ -657,7 +794,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     }
     case WM_SIZE:
       SendWindowState(active_);
-      SetTimer(hwnd, kSaveFrameTimer, kSaveFrameDelayMs, nullptr);
+      if (!changing_fullscreen_) {
+        SetTimer(hwnd, kSaveFrameTimer, kSaveFrameDelayMs, nullptr);
+      }
       break;
     case WM_ACTIVATE:
       SendWindowState(LOWORD(wparam) != WA_INACTIVE);
@@ -666,10 +805,20 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       flutter_controller_->engine()->ReloadSystemFonts();
       break;
     case WM_GETMINMAXINFO: {
-      // 界面至少要 1280 × 800（逻辑像素），按窗口所在屏幕的缩放换算
-      const UINT dpi = FlutterDesktopGetDpiForMonitor(
-          MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
       auto* info = reinterpret_cast<MINMAXINFO*>(lparam);
+      const HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      if (fullscreen_) {
+        MONITORINFO bounds{};
+        bounds.cbSize = sizeof(bounds);
+        if (!GetMonitorInfo(monitor, &bounds)) break;
+        const RECT& screen = bounds.rcMonitor;
+        info->ptMaxPosition = {0, 0};
+        info->ptMaxSize = {screen.right - screen.left,
+                           screen.bottom - screen.top};
+        return 0;
+      }
+      // 界面至少要 1280 × 800（逻辑像素），按窗口所在屏幕的缩放换算
+      const UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
       info->ptMinTrackSize.x = MulDiv(1280, dpi, 96);
       info->ptMinTrackSize.y = MulDiv(800, dpi, 96);
       return 0;

@@ -15,6 +15,8 @@ export 'shortcut_config.dart';
 /// While typing, only safe [whileTyping] shortcuts (search with modifier, Esc) work.
 
 final bool _mac = Platform.isMacOS;
+const _fullscreenKey = SingleActivator(LogicalKeyboardKey.f11);
+const _window = MethodChannel('yesplaymusic/window');
 
 enum ShortcutGroup { playback, ui }
 
@@ -193,6 +195,13 @@ class ShortcutHandler {
     if (e is KeyUpEvent) return false;
     // Never fire app shortcuts while the user is editing a binding in the popover.
     if (app.editingShortcut) return false;
+    if (Platform.isWindows &&
+        _fullscreenKey.accepts(e, HardwareKeyboard.instance)) {
+      if (e is KeyDownEvent && !e.synthesized) {
+        _window.invokeMethod<void>('toggleFullscreen').ignore();
+      }
+      return true;
+    }
     final typing = _typing;
 
     // 1. User-customizable in-app bindings take priority.

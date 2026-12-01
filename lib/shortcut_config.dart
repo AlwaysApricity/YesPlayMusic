@@ -201,6 +201,7 @@ class KeyBinding {
   final bool meta;
 
   bool get hasModifier => ctrl || alt || shift || meta;
+  bool get isReserved => Platform.isWindows && key == 'F11' && !hasModifier;
 
   bool get hasCommandModifier => ctrl || alt || meta;
 
@@ -413,7 +414,9 @@ class ShortcutConfig {
           continue;
         }
         final parsed = KeyBinding.tryParse(val);
-        if (parsed != null && (!requireModifier || parsed.hasModifier)) {
+        if (parsed != null &&
+            !parsed.isReserved &&
+            (!requireModifier || parsed.hasModifier)) {
           out[action] = parsed;
         }
       }

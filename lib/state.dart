@@ -49,6 +49,8 @@ enum LoopMode { off, all, one }
 /// Default tab opened when entering the Library page.
 enum LibraryDefaultTab { songs, albums, playlists }
 
+enum AppearanceMode { dark, light, system }
+
 /// State for the whole UI: routing, music sources, player, settings.
 class AppState extends ChangeNotifier {
   AppState() {
@@ -2644,6 +2646,7 @@ class AppState extends ChangeNotifier {
     KeyBinding? binding, {
     bool replaceConflict = false,
   }) {
+    if (binding?.isReserved ?? false) return;
     final next = shortcuts.withBinding(
       scope,
       action,
@@ -3788,6 +3791,21 @@ class AppState extends ChangeNotifier {
   double get effectiveVolume => muted ? 0 : volume;
 
   // ───── Settings ─────
+  AppearanceMode _appearance = switch (_prefs()['appearance']) {
+    'light' => AppearanceMode.light,
+    'system' => AppearanceMode.system,
+    _ => AppearanceMode.dark,
+  };
+
+  AppearanceMode get appearance => _appearance;
+
+  void setAppearance(AppearanceMode mode) {
+    if (_appearance == mode) return;
+    _appearance = mode;
+    _savePrefs({'appearance': mode.name});
+    notifyListeners();
+  }
+
   int _swatch = _swatchIndexOf(_prefs()['swatch']);
   String lang = _prefs()['lang'] as String? ?? 'system';
   LibraryDefaultTab _libraryDefaultTab = _libraryDefaultTabOf(
@@ -3908,12 +3926,18 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Only the dark theme is offered (Settings no longer has a light/dark switch).
-  bool get isDark => true;
+  bool get isDark => switch (appearance) {
+    AppearanceMode.dark => true,
+    AppearanceMode.light => false,
+    AppearanceMode.system =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark,
+  };
 
   void applyTheme() {
-    P = isDark ? Palette.darkPalette : Palette.lightPalette;
-    accent = (isDark ? swatchesDark : swatchesLight)[swatch];
+    final dark = isDark;
+    P = dark ? Palette.darkPalette : Palette.lightPalette;
+    accent = (dark ? swatchesDark : swatchesLight)[swatch];
   }
 
   void update(void Function() f) {

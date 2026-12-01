@@ -915,6 +915,36 @@ abstract class AppLocalizations {
   /// **'外观'**
   String get settingsAppearance;
 
+  /// 通用设置中选择应用外观模式的标签。
+  ///
+  /// In zh, this message translates to:
+  /// **'外观模式'**
+  String get settingsThemeMode;
+
+  /// 强制使用深色外观的选项。
+  ///
+  /// In zh, this message translates to:
+  /// **'深色'**
+  String get themeModeDark;
+
+  /// 强制使用浅色外观的选项。
+  ///
+  /// In zh, this message translates to:
+  /// **'浅色'**
+  String get themeModeLight;
+
+  /// 随操作系统切换深色和浅色外观的选项。
+  ///
+  /// In zh, this message translates to:
+  /// **'跟随系统'**
+  String get themeModeSystem;
+
+  /// Windows 快捷键编辑器中提示 F11 已用于全屏。
+  ///
+  /// In zh, this message translates to:
+  /// **'F11 已用于切换全屏'**
+  String get shortcutFullscreenReserved;
+
   /// No description provided for @settingsLyrics.
   ///
   /// In zh, this message translates to:

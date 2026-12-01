@@ -100,7 +100,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
   // The loop can also end with the window still open (an app-wide quit);
   // WM_DESTROY then arrives from ~Win32Window, past FlutterWindow's handler.
-  SaveWindowFrame(window.GetHandle());
+  window.SaveFrame();
 
   ::CoUninitialize();
   return EXIT_SUCCESS;

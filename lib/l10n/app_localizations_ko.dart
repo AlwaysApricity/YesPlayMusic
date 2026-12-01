@@ -416,6 +416,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsAppearance => '외관';
 
   @override
+  String get settingsThemeMode => '테마';
+
+  @override
+  String get themeModeDark => '어둡게';
+
+  @override
+  String get themeModeLight => '밝게';
+
+  @override
+  String get themeModeSystem => '시스템 설정 따르기';
+
+  @override
+  String get shortcutFullscreenReserved => 'F11은 전체 화면 전환에 사용됩니다';
+
+  @override
   String get settingsLyrics => '가사';
 
   @override

@@ -75,7 +75,8 @@ class YesPlayMusic extends StatefulWidget {
   State<YesPlayMusic> createState() => _YesPlayMusicState();
 }
 
-class _YesPlayMusicState extends State<YesPlayMusic> {
+class _YesPlayMusicState extends State<YesPlayMusic>
+    with WidgetsBindingObserver {
   final state = AppState();
   late int _swatch = state.swatch;
   late String _lang = state.lang;
@@ -88,6 +89,8 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
   @override
   void initState() {
     super.initState();
+    state.applyTheme();
+    WidgetsBinding.instance.addObserver(this);
     state.addListener(_onState);
     _keys.attach();
     _globalKeys.attach();
@@ -113,13 +116,13 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
   /// We used to remount the whole tree with a key, which replayed the pages' entrance animations;
   /// now every element is marked for rebuild in place, keeping state and animations.
   void _onState() {
-    final swatchChanged = state.swatch != _swatch;
+    final themeChanged = state.swatch != _swatch || state.isDark != P.dark;
     final langChanged = state.lang != _lang;
-    if (!swatchChanged && !langChanged) return;
+    if (!themeChanged && !langChanged) return;
     _swatch = state.swatch;
     _lang = state.lang;
-    if (swatchChanged) state.applyTheme();
-    if (langChanged) setState(() {});
+    if (themeChanged) state.applyTheme();
+    setState(() {});
     void mark(Element e) {
       e.markNeedsBuild();
       e.visitChildren(mark);
@@ -129,7 +132,11 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
   }
 
   @override
+  void didChangePlatformBrightness() => _onState();
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     state.removeListener(_onState);
     _keys.detach();
     _globalKeys.detach();
@@ -144,7 +151,7 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
   Widget build(BuildContext context) {
     return WidgetsApp(
       title: 'YesPlayMusic',
-      color: const Color(0xFF0B0B0D),
+      color: P.ground,
       debugShowCheckedModeBanner: false,
       locale: state.locale,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -158,7 +165,6 @@ class _YesPlayMusicState extends State<YesPlayMusic> {
         return ListenableBuilder(
           listenable: state,
           builder: (context, _) {
-            state.applyTheme();
             return KeyedSubtree(
               child: AppScope(
                 state: state,
