@@ -124,29 +124,39 @@ std::wstring EscapeMenuText(const std::wstring& text) {
   return out;
 }
 
-// Thickness of the resize frame, in physical pixels. With the title bar
-// removed the window keeps this frame on the left, right and bottom; along the
-// top it's emulated in WM_NCHITTEST.
-int FrameThickness(HWND hwnd) {
-  const UINT dpi = GetDpiForWindow(hwnd);
-  return GetSystemMetricsForDpi(SM_CYFRAME, dpi) +
+int FrameThickness(UINT dpi, int metric) {
+  return GetSystemMetricsForDpi(metric, dpi) +
          GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+}
+
+LRESULT ResizeHitTest(HWND hwnd, LPARAM lparam) {
+  POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
+  RECT client{};
+  GetClientRect(hwnd, &client);
+  ScreenToClient(hwnd, &pt);
+
+  const UINT dpi = GetDpiForWindow(hwnd);
+  const int width = FrameThickness(dpi, SM_CXFRAME);
+  const int height = FrameThickness(dpi, SM_CYFRAME);
+  const bool left = pt.x < width;
+  const bool right = pt.x >= client.right - width;
+  if (pt.y < height) return left ? HTTOPLEFT : right ? HTTOPRIGHT : HTTOP;
+  if (pt.y >= client.bottom - height) {
+    return left ? HTBOTTOMLEFT : right ? HTBOTTOMRIGHT : HTBOTTOM;
+  }
+  return left ? HTLEFT : right ? HTRIGHT : HTCLIENT;
 }
 
 }  // namespace
 
-// The Flutter view covers the whole client area, so it gets hit tests first.
-// Along the top edge it passes them through to the top-level window, which
-// answers HTTOP and friends so the edge resizes like a normal title bar.
+// Let the parent handle resize hit tests where Flutter paints the edges.
 LRESULT CALLBACK FlutterWindow::ViewProc(HWND hwnd, UINT message, WPARAM wparam,
                                          LPARAM lparam, UINT_PTR, DWORD_PTR data) {
   auto* window = reinterpret_cast<FlutterWindow*>(data);
   if (message == WM_NCHITTEST && !window->fullscreen_) {
     HWND top = window->GetHandle();
-    if (top && !IsZoomed(top)) {
-      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-      ScreenToClient(top, &pt);
-      if (pt.y < FrameThickness(top)) return HTTRANSPARENT;
+    if (top && !IsZoomed(top) && ResizeHitTest(top, lparam) != HTCLIENT) {
+      return HTTRANSPARENT;
     }
   }
   return DefSubclassProc(hwnd, message, wparam, lparam);
@@ -344,41 +354,12 @@ void FlutterWindow::ApplyWindowAppearance(const flutter::EncodableMap& prefs) {
     return std::nullopt;
   };
   if (const auto color = read_color("captionColor")) {
-    const bool changed = frame_color_ != *color;
-    frame_color_ = *color;
-    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &frame_color_,
-                          sizeof(frame_color_));
-    DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &frame_color_,
-                          sizeof(frame_color_));
-    if (changed && IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
-      PaintWindowFrame(hwnd);
-    }
+    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &*color, sizeof(*color));
+    DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &*color, sizeof(*color));
   }
   if (const auto color = read_color("captionTextColor")) {
     DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &*color, sizeof(*color));
   }
-}
-
-void FlutterWindow::PaintWindowFrame(HWND hwnd) {
-  if (fullscreen_) return;
-
-  // WM_NCCALCSIZE leaves resize margins on the sides and bottom. Fill them
-  // without touching the Flutter child or drawing a second caption.
-  RECT window{};
-  RECT client{};
-  if (!GetWindowRect(hwnd, &window) || !GetClientRect(hwnd, &client)) return;
-  MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&client), 2);
-  OffsetRect(&client, -window.left, -window.top);
-  OffsetRect(&window, -window.left, -window.top);
-
-  HDC dc = GetWindowDC(hwnd);
-  if (!dc) return;
-  if (ExcludeClipRect(dc, client.left, client.top, client.right,
-                      client.bottom) != ERROR) {
-    SetDCBrushColor(dc, frame_color_);
-    FillRect(dc, &window, reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
-  }
-  ReleaseDC(hwnd, dc);
 }
 
 void FlutterWindow::ToggleFullscreen() {
@@ -768,17 +749,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_NCPAINT:
       // Flutter draws this caption. Letting GDI paint it as well flashes
       // the classic Windows caption colors on resize and activation.
-      if (!IsIconic(hwnd)) {
-        PaintWindowFrame(hwnd);
-        return 0;
-      }
+      if (!IsIconic(hwnd)) return 0;
       break;
     case WM_NCACTIVATE:
-      if (!IsIconic(hwnd)) {
-        // Let activation proceed without handing the custom frame to GDI.
-        PaintWindowFrame(hwnd);
-        return TRUE;
-      }
+      if (!IsIconic(hwnd)) return TRUE;
       break;
     case WM_SYSCOMMAND:
       if (fullscreen_) {
@@ -805,31 +779,23 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
         }
         return 0;
       }
-      // Drop the title bar but keep the frame on the other three sides, so the
-      // window keeps its resize edges, shadow and rounded corners.
+      // Paint the entire restored window in Flutter, including its resize edges.
+      if (!IsZoomed(hwnd) && !IsIconic(hwnd)) return 0;
       if (!wparam) break;
       auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
       const LONG top = params->rgrc[0].top;
       DefWindowProc(hwnd, message, wparam, lparam);
       params->rgrc[0].top = top;
       // A maximized window hangs over the screen edge by its frame.
-      if (IsZoomed(hwnd)) params->rgrc[0].top += FrameThickness(hwnd);
+      if (IsZoomed(hwnd)) {
+        params->rgrc[0].top += FrameThickness(GetDpiForWindow(hwnd), SM_CYFRAME);
+      }
       return 0;
     }
-    case WM_NCHITTEST: {
+    case WM_NCHITTEST:
       if (fullscreen_) return HTCLIENT;
-      LRESULT hit = DefWindowProc(hwnd, message, wparam, lparam);
-      if (hit != HTCLIENT || IsZoomed(hwnd)) return hit;
-      POINT pt{GET_X_LPARAM(lparam), GET_Y_LPARAM(lparam)};
-      ScreenToClient(hwnd, &pt);
-      const int frame = FrameThickness(hwnd);
-      if (pt.y >= frame) return hit;
-      RECT rc;
-      GetClientRect(hwnd, &rc);
-      if (pt.x < frame) return HTTOPLEFT;
-      if (pt.x >= rc.right - frame) return HTTOPRIGHT;
-      return HTTOP;
-    }
+      if (!IsZoomed(hwnd) && !IsIconic(hwnd)) return ResizeHitTest(hwnd, lparam);
+      break;
     case WM_SIZE:
       SendWindowState(active_);
       if (!changing_fullscreen_) {

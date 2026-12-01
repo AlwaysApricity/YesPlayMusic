@@ -60,7 +60,6 @@ class FlutterWindow : public Win32Window {
   bool reported_fullscreen_ = false;
   bool fullscreen_ = false;
   bool changing_fullscreen_ = false;
-  COLORREF frame_color_ = RGB(0x0B, 0x0B, 0x0D);
   WINDOWPLACEMENT windowed_placement_{};
   RECT windowed_rect_{};
   RECT windowed_work_area_{};
@@ -70,7 +69,6 @@ class FlutterWindow : public Win32Window {
                                   LPARAM lparam, UINT_PTR id, DWORD_PTR data);
   void SendWindowState(bool active);
   void ApplyWindowAppearance(const flutter::EncodableMap& prefs);
-  void PaintWindowFrame(HWND hwnd);
   void ToggleFullscreen();
   void OnPlaybackStateChanged(const MediaPlaybackState& state);
 
