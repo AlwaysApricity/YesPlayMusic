@@ -335,17 +335,50 @@ void FlutterWindow::ApplyWindowAppearance(const flutter::EncodableMap& prefs) {
   }
   // Explicit colors keep the native frame in sync with the app even when the
   // selected theme differs from Windows. Windows 11 supports these attributes.
-  const auto set_color = [&](const char* key, DWORD attribute) {
+  const auto read_color = [&](const char* key) -> std::optional<COLORREF> {
     if (const auto* value = Lookup(prefs, key)) {
       if (const auto* rgb = std::get_if<int32_t>(value)) {
-        const COLORREF color = RGB(*rgb >> 16, *rgb >> 8, *rgb);
-        DwmSetWindowAttribute(hwnd, attribute, &color, sizeof(color));
+        return RGB(*rgb >> 16, *rgb >> 8, *rgb);
       }
     }
+    return std::nullopt;
   };
-  set_color("captionColor", DWMWA_CAPTION_COLOR);
-  set_color("captionColor", DWMWA_BORDER_COLOR);
-  set_color("captionTextColor", DWMWA_TEXT_COLOR);
+  if (const auto color = read_color("captionColor")) {
+    const bool changed = frame_color_ != *color;
+    frame_color_ = *color;
+    DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, &frame_color_,
+                          sizeof(frame_color_));
+    DwmSetWindowAttribute(hwnd, DWMWA_BORDER_COLOR, &frame_color_,
+                          sizeof(frame_color_));
+    if (changed && IsWindowVisible(hwnd) && !IsIconic(hwnd)) {
+      PaintWindowFrame(hwnd);
+    }
+  }
+  if (const auto color = read_color("captionTextColor")) {
+    DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, &*color, sizeof(*color));
+  }
+}
+
+void FlutterWindow::PaintWindowFrame(HWND hwnd) {
+  if (fullscreen_) return;
+
+  // WM_NCCALCSIZE leaves resize margins on the sides and bottom. Fill them
+  // without touching the Flutter child or drawing a second caption.
+  RECT window{};
+  RECT client{};
+  if (!GetWindowRect(hwnd, &window) || !GetClientRect(hwnd, &client)) return;
+  MapWindowPoints(hwnd, nullptr, reinterpret_cast<POINT*>(&client), 2);
+  OffsetRect(&client, -window.left, -window.top);
+  OffsetRect(&window, -window.left, -window.top);
+
+  HDC dc = GetWindowDC(hwnd);
+  if (!dc) return;
+  if (ExcludeClipRect(dc, client.left, client.top, client.right,
+                      client.bottom) != ERROR) {
+    SetDCBrushColor(dc, frame_color_);
+    FillRect(dc, &window, reinterpret_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+  }
+  ReleaseDC(hwnd, dc);
 }
 
 void FlutterWindow::ToggleFullscreen() {
@@ -735,11 +768,16 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     case WM_NCPAINT:
       // Flutter draws this caption. Letting GDI paint it as well flashes
       // the classic Windows caption colors on resize and activation.
-      if (!IsIconic(hwnd)) return 0;
+      if (!IsIconic(hwnd)) {
+        PaintWindowFrame(hwnd);
+        return 0;
+      }
       break;
     case WM_NCACTIVATE:
       if (!IsIconic(hwnd)) {
-        return DefWindowProc(hwnd, message, wparam, -1);
+        // Let activation proceed without handing the custom frame to GDI.
+        PaintWindowFrame(hwnd);
+        return TRUE;
       }
       break;
     case WM_SYSCOMMAND:
