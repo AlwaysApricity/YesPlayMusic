@@ -47,6 +47,8 @@ flutter:
     - assets/icons/png/24/
     - assets/icons/png/20/
     - assets/icons/png/16/
+    - assets/books/transcribed.svg
+    - assets/books/covers/
     - assets/plugins/
     - assets/app_icon.png
   fonts:

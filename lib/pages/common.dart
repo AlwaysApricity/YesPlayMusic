@@ -128,7 +128,11 @@ class InputBox extends StatelessWidget {
     this.autofocus = false,
     this.color,
     this.maxLength,
+    this.obscure = false,
   });
+
+  /// Hides what is typed (passwords).
+  final bool obscure;
 
   /// Maximum number of characters (counted as characters, not UTF-16 units).
   final int? maxLength;
@@ -167,6 +171,7 @@ class InputBox extends StatelessWidget {
           selectionColor: accent.withValues(alpha: 0.35),
           cursorWidth: 2,
           cursorRadius: const Radius.circular(1),
+          obscureText: obscure,
           onChanged: onChanged,
           onSubmitted: onSubmitted,
           maxLines: 1,

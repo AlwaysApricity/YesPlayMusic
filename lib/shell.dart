@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -9,6 +10,8 @@ import 'data.dart';
 import 'l10n/l10n.dart';
 import 'menus.dart';
 import 'pages/album.dart';
+import 'pages/books/book_detail_page.dart';
+import 'pages/books/books_page.dart';
 import 'pages/coverflow.dart';
 import 'pages/library.dart';
 import 'pages/now_playing.dart';
@@ -442,6 +445,10 @@ class PageHost extends StatelessWidget {
         );
       case 'album' when seg.length > 2:
         return AlbumPage(id: Uri.decodeComponent(seg[2]));
+      case 'books' when seg.length > 2:
+        return BookDetailPage(id: Uri.decodeComponent(seg[2]));
+      case 'books':
+        return const BooksPage();
       case 'settings':
         return const SettingsPage();
       case 'profile':
@@ -574,6 +581,13 @@ class Rail extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 _NavBtn(
+                  'headphones',
+                  context.l10n.navBooks,
+                  on('/books'),
+                  () => app.go('/books'),
+                ),
+                const SizedBox(height: 8),
+                _NavBtn(
                   'search',
                   context.l10n.navSearch,
                   on('/search'),
@@ -634,11 +648,15 @@ class _NavBtn extends StatelessWidget {
 // ───────────── Mini player bar ─────────────
 
 BoxShadow _segShadow(bool dark) => BoxShadow(
-  color: ba(dark ? 0.63 : 0.12),
-  blurRadius: 32,
-  offset: const Offset(0, 12),
-  spreadRadius: -8,
+  color: ba(dark ? 0.63 : 0.16),
+  blurRadius: dark ? 32 : 22,
+  offset: Offset(0, dark ? 12 : 8),
+  spreadRadius: dark ? -8 : -4,
 );
+
+/// Light theme draws white pills on a white page: the border and the shadow are
+/// what make them read as floating controls, so both are slightly stronger there.
+BorderSide? _segBorder(bool dark) => dark ? null : BorderSide(color: ba(0.09));
 
 class _Seg extends StatelessWidget {
   const _Seg({
@@ -654,6 +672,7 @@ class _Seg extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pal = onDark ? Palette.darkPalette : P;
+    final border = _segBorder(pal.dark);
     return AnimatedContainer(
       duration: fast,
       width: width,
@@ -662,11 +681,49 @@ class _Seg extends StatelessWidget {
         22,
         color: hover ? pal.hover : pal.floating,
         shadows: [_segShadow(pal.dark)],
-        side: pal.dark ? null : BorderSide(color: ba(0.06)),
       ),
+      // Painted above the child: a border on the decoration would inset the
+      // content by a pixel per side and the fixed-size buttons would overflow.
+      foregroundDecoration: border == null ? null : squircle(22, side: border),
       child: child,
     );
   }
+}
+
+/// Widths for the floating bar inside [avail] px.
+///
+/// Every pill is a fixed-size widget, so the row overflows as soon as the
+/// window gets narrower than the full set (the last pill used to be clipped at
+/// the right edge). The two wide pills shrink first; then the progress pill is
+/// dropped, then shuffle and repeat.
+({double now, double lyric, bool lyricOn, bool extras}) _miniBarPlan(
+  double avail, {
+  required bool collapse,
+}) {
+  const gap = 6.0;
+  const icon = 52.0;
+  const controls = 156.0;
+  final width = math.max(240.0, avail - 48);
+  for (final extras in const [true, false]) {
+    for (final lyricOn in const [true, false]) {
+      final count =
+          4 + (collapse ? 1 : 0) + (lyricOn ? 1 : 0) + (extras ? 2 : 0);
+      final fixed =
+          controls + icon * (2 + (extras ? 2 : 0) + (collapse ? 1 : 0));
+      final flex = width - fixed - gap * (count - 1);
+      if (flex < 180) continue;
+      final now = math.min(264.0, flex);
+      final lyric = lyricOn ? math.min(300.0, flex - now) : 0.0;
+      if (lyricOn && lyric < 150) continue;
+      return (now: now, lyric: lyric, lyricOn: lyricOn, extras: extras);
+    }
+  }
+  return (
+    now: math.max(96.0, width - controls - icon * 2 - gap * 2),
+    lyric: 0,
+    lyricOn: false,
+    extras: false,
+  );
 }
 
 class MiniPlayer extends StatefulWidget {
@@ -735,71 +792,89 @@ class _MiniPlayerState extends State<MiniPlayer> {
             // Align to the bottom: the expanded volume bar (160) is shorter than this area, so centering would lift the whole player bar.
             child: Align(
               alignment: Alignment.bottomCenter,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (!app.hasQueue)
-                    collapseSeg
-                  else ...[
-                    if (widget.collapse) ...[
-                      collapseSeg,
-                      const SizedBox(width: 6),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // The bar is a fixed set of pills; on narrow windows they have to
+                  // give way instead of overflowing (which clipped the last pill).
+                  final plan = _miniBarPlan(
+                    box.maxWidth,
+                    collapse: widget.collapse,
+                  );
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (!app.hasQueue)
+                        collapseSeg
+                      else ...[
+                        if (widget.collapse) ...[
+                          collapseSeg,
+                          const SizedBox(width: 6),
+                        ],
+                        _NowSeg(onDark: onDark, width: plan.now),
+                        const SizedBox(width: 6),
+                        if (plan.lyricOn) ...[
+                          // Progress repaints stay inside this section
+                          RepaintBoundary(
+                            child: _LyricSeg(onDark: onDark, width: plan.lyric),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        if (plan.extras) ...[
+                          _IconSeg(
+                            icon: 'shuffle',
+                            tip: app.shuffle
+                                ? context.l10n.miniShuffleOn
+                                : context.l10n.actionShuffle,
+                            color: app.shuffle ? accent : pal.muted,
+                            dot: app.shuffle,
+                            onDark: onDark,
+                            onTap: app.toggleShuffle,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        _ControlsSeg(onDark: onDark),
+                        const SizedBox(width: 6),
+                        if (plan.extras) ...[
+                          _IconSeg(
+                            icon: app.repeatMode == LoopMode.one
+                                ? 'repeat-one'
+                                : 'repeat',
+                            tip: switch (app.repeatMode) {
+                              LoopMode.all => context.l10n.miniRepeatOn,
+                              LoopMode.one => context.l10n.miniRepeatOne,
+                              LoopMode.off => context.l10n.miniRepeatOff,
+                            },
+                            color: app.repeatMode != LoopMode.off
+                                ? accent
+                                : pal.muted,
+                            dot: app.repeatMode != LoopMode.off,
+                            onDark: onDark,
+                            onTap: app.toggleRepeat,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        VolumeSeg(
+                          width: 52,
+                          base: 64,
+                          radius: 22,
+                          bg: pal.floating,
+                          fill: pal.dark ? wa(0.18) : ba(0.1),
+                          shadow: true,
+                          forceDark: onDark,
+                        ),
+                        const SizedBox(width: 6),
+                        _IconSeg(
+                          icon: 'queue',
+                          tip: context.l10n.miniQueue,
+                          color: pal.ink,
+                          onDark: onDark,
+                          onTap: () => app.openNowPlaying(NpTab.queue),
+                        ),
+                      ],
                     ],
-                    _NowSeg(onDark: onDark),
-                    const SizedBox(width: 6),
-                    // Progress repaints stay inside this section
-                    RepaintBoundary(child: _LyricSeg(onDark: onDark)),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: 'shuffle',
-                      tip: app.shuffle
-                          ? context.l10n.miniShuffleOn
-                          : context.l10n.actionShuffle,
-                      color: app.shuffle ? accent : pal.muted,
-                      dot: app.shuffle,
-                      onDark: onDark,
-                      onTap: app.toggleShuffle,
-                    ),
-                    const SizedBox(width: 6),
-                    _ControlsSeg(onDark: onDark),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: app.repeatMode == LoopMode.one
-                          ? 'repeat-one'
-                          : 'repeat',
-                      tip: switch (app.repeatMode) {
-                        LoopMode.all => context.l10n.miniRepeatOn,
-                        LoopMode.one => context.l10n.miniRepeatOne,
-                        LoopMode.off => context.l10n.miniRepeatOff,
-                      },
-                      color: app.repeatMode != LoopMode.off
-                          ? accent
-                          : pal.muted,
-                      dot: app.repeatMode != LoopMode.off,
-                      onDark: onDark,
-                      onTap: app.toggleRepeat,
-                    ),
-                    const SizedBox(width: 6),
-                    VolumeSeg(
-                      width: 52,
-                      base: 64,
-                      radius: 22,
-                      bg: pal.floating,
-                      fill: pal.dark ? wa(0.18) : ba(0.1),
-                      shadow: true,
-                      forceDark: onDark,
-                    ),
-                    const SizedBox(width: 6),
-                    _IconSeg(
-                      icon: 'queue',
-                      tip: context.l10n.miniQueue,
-                      color: pal.ink,
-                      onDark: onDark,
-                      onTap: () => app.openNowPlaying(NpTab.queue),
-                    ),
-                  ],
-                ],
+                  );
+                },
               ),
             ),
           ),
@@ -864,8 +939,11 @@ class _IconSeg extends StatelessWidget {
 }
 
 class _NowSeg extends StatelessWidget {
-  const _NowSeg({this.onDark = false});
+  const _NowSeg({this.onDark = false, this.width = 264});
   final bool onDark;
+
+  /// The bar narrows this pill first when the window is too small for the full set.
+  final double width;
 
   @override
   Widget build(BuildContext context) {
@@ -877,7 +955,7 @@ class _NowSeg extends StatelessWidget {
       onTap: () => app.openNowPlaying(NpTab.lyrics),
       onMenu: (pos) => showMenu(context, pos, trackMenu(context, t)),
       builder: (_, h, p) => _Seg(
-        width: 264,
+        width: width,
         hover: h,
         onDark: onDark,
         child: Padding(
@@ -1076,8 +1154,11 @@ class HeartButton extends StatelessWidget {
 
 /// The progress bar section: played part is translucent white; a purple line at the edge for hover preview and dragging.
 class _LyricSeg extends StatefulWidget {
-  const _LyricSeg({this.onDark = false});
+  const _LyricSeg({this.onDark = false, this.width = 300});
   final bool onDark;
+
+  /// Shrinks with the window; the bar hides this pill entirely when it gets too narrow.
+  final double width;
 
   @override
   State<_LyricSeg> createState() => _LyricSegState();
@@ -1096,7 +1177,7 @@ class _LyricSeg extends StatefulWidget {
 }) => (position.round(), (width * progress * dpr).round(), lyric);
 
 class _LyricSegState extends State<_LyricSeg> {
-  static const w = 300.0;
+  double get w => widget.width;
 
   DistinctListenable<(int, int, int)>? _shown;
   late AppState _app;
@@ -1138,6 +1219,11 @@ class _LyricSegState extends State<_LyricSeg> {
       width: w,
       height: 64,
       decoration: squircle(22, shadows: [_segShadow(pal.dark)]),
+      // The clipped child fills the pill edge to edge, so the border has to be
+      // painted above it, not by the background decoration.
+      foregroundDecoration: _segBorder(pal.dark) == null
+          ? null
+          : squircle(22, side: _segBorder(pal.dark)),
       // The position ticks 10× a second; rebuild only when the shown second,
       // played pixel or lyric line changes
       child: ValueListenableBuilder<(int, int, int)>(
@@ -1335,14 +1421,20 @@ class _ControlsSeg extends StatelessWidget {
       onDark: onDark,
       child: Row(
         children: [
-          btn('previous', context.l10n.actionPrev, 24, app.prev),
-          btn(
-            app.playing ? 'pause' : 'play',
-            app.playing ? context.l10n.actionPause : context.l10n.actionPlay,
-            28,
-            app.togglePlay,
+          // Expanded keeps the three hits 52 wide without ever overflowing the
+          // pill, whatever the theme adds around it.
+          Expanded(
+            child: btn('previous', context.l10n.actionPrev, 24, app.prev),
           ),
-          btn('next', context.l10n.actionNext, 24, app.next),
+          Expanded(
+            child: btn(
+              app.playing ? 'pause' : 'play',
+              app.playing ? context.l10n.actionPause : context.l10n.actionPlay,
+              28,
+              app.togglePlay,
+            ),
+          ),
+          Expanded(child: btn('next', context.l10n.actionNext, 24, app.next)),
         ],
       ),
     );
@@ -1442,10 +1534,15 @@ class _VolumeSegState extends State<VolumeSeg> {
                       shadows: widget.shadow
                           ? [_segShadow(widget.forceDark || P.dark)]
                           : null,
-                      side: !widget.onCover && !widget.forceDark && !P.dark
-                          ? BorderSide(color: ba(0.06))
-                          : null,
                     ),
+                    // Same as the pills: the border must not inset the content.
+                    foregroundDecoration:
+                        !widget.onCover && !widget.forceDark && !P.dark
+                        ? squircle(
+                            widget.radius,
+                            side: BorderSide(color: ba(0.09)),
+                          )
+                        : null,
                     clipBehavior: Clip.antiAlias,
                     child: Stack(
                       children: [

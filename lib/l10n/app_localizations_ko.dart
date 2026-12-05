@@ -2008,4 +2008,121 @@ class AppLocalizationsKo extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return '「$action」에서 사용 중';
   }
+
+  @override
+  String get navBooks => '오디오북';
+
+  @override
+  String get booksTitle => '오디오북';
+
+  @override
+  String get booksConnectTitle => 'Audiobookshelf에 연결';
+
+  @override
+  String get booksConnectHint =>
+      'Audiobookshelf 서버 주소와 API 토큰을 입력하거나 사용자 이름과 비밀번호로 로그인하세요. 재생 위치는 서버에 동기화됩니다.';
+
+  @override
+  String get booksServer => '서버 주소';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API 토큰';
+
+  @override
+  String get booksUsername => '사용자 이름';
+
+  @override
+  String get booksPassword => '비밀번호';
+
+  @override
+  String get booksUseToken => '토큰 사용';
+
+  @override
+  String get booksUseAccount => '계정 사용';
+
+  @override
+  String get booksConnect => '연결';
+
+  @override
+  String get booksConnecting => '연결 중…';
+
+  @override
+  String get booksDisconnect => '연결 끊기';
+
+  @override
+  String get booksRefresh => '새로 고침';
+
+  @override
+  String get booksLibrary => '라이브러리';
+
+  @override
+  String get booksEmpty => '이 라이브러리에는 아직 책이 없습니다';
+
+  @override
+  String get booksFilterEmpty => '조건에 맞는 책이 없습니다';
+
+  @override
+  String get booksFilterAll => '전체';
+
+  @override
+  String get booksFilterTodo => '전사 안 됨';
+
+  @override
+  String get booksFilterDone => '전사됨';
+
+  @override
+  String get booksStateDone => '전사됨';
+
+  @override
+  String get booksStatePartial => '전사 미완료';
+
+  @override
+  String get booksStateNone => '전사 안 됨';
+
+  @override
+  String get booksStateUnknown => '전사 상태 알 수 없음';
+
+  @override
+  String get booksContinue => '이어서 듣기';
+
+  @override
+  String get booksPlayFromStart => '처음부터 재생';
+
+  @override
+  String get booksChapters => '챕터';
+
+  @override
+  String get booksNoChapters => '이 책에는 챕터 정보가 없습니다';
+
+  @override
+  String get booksFiles => '오디오 파일';
+
+  @override
+  String get booksNotFound => '이 책을 찾을 수 없습니다';
+
+  @override
+  String get booksErrNetwork => '서버에 연결할 수 없습니다';
+
+  @override
+  String get booksErrUnauthorized => '토큰 또는 계정이 올바르지 않습니다';
+
+  @override
+  String get booksErrNotFound => '서버에 이 리소스가 없습니다';
+
+  @override
+  String get booksErrServer => '서버에서 오류가 발생했습니다';
+
+  @override
+  String get booksErrBadResponse => '서버 응답을 읽을 수 없습니다';
+
+  @override
+  String get booksErrBadTrack => '이 오디오 파일은 재생할 수 없습니다';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return '$listened / $total 재생함';
+  }
 }

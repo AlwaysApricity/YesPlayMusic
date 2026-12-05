@@ -1265,6 +1265,9 @@ class AppState extends ChangeNotifier {
     return '$source@${a.isEmpty ? 'guest' : a}';
   }
 
+  /// Whether songs from [source] may be downloaded into the audio disk cache.
+  bool _cachesAudio(String source) => sources[source]?.cachesAudio ?? true;
+
   String _cacheKey(DataReq<Object?> r) =>
       '${cacheSpace(r.source)}/${PluginSource.language}/${r.path}';
 
@@ -2410,8 +2413,10 @@ class AppState extends ChangeNotifier {
 
     // 2. Preload audio: check the disk cache first; if absent, fetch the playback URL early and cache the audio file in the background
     if (ref.source == 'local') return;
-    final audioKey = '${cacheSpace(ref.source)}/${ref.id}';
-    if (await audioCache.get(audioKey) != null) return;
+    final audioKey = _cachesAudio(ref.source)
+        ? '${cacheSpace(ref.source)}/${ref.id}'
+        : null;
+    if (audioKey != null && await audioCache.get(audioKey) != null) return;
     if (_preloadKey != t.key || _nextTrack?.key != t.key) return;
 
     final existing = _preloadedStream;
@@ -2430,7 +2435,7 @@ class AppState extends ChangeNotifier {
         stream: s,
         at: DateTime.now(),
       );
-      if (AudioDiskCache.isCacheable(s)) {
+      if (audioKey != null && AudioDiskCache.isCacheable(s)) {
         if (_preloadingAudioKey != null &&
             _preloadingAudioKey != audioKey &&
             _preloadingAudioKey != _cachingAudioKey) {
@@ -2521,7 +2526,9 @@ class AppState extends ChangeNotifier {
       // Only queue local files: no headers or expiring URLs, and mpv prefetches them fast
       final m.AudioStream? s = ref.source == 'local'
           ? await sources.stream(ref)
-          : await audioCache.get('${cacheSpace(ref.source)}/${ref.id}');
+          : (_cachesAudio(ref.source)
+                ? await audioCache.get('${cacheSpace(ref.source)}/${ref.id}')
+                : null);
       if (s == null || !s.url.startsWith('file:')) {
         _armMissSig = sig;
         _armMissAt = DateTime.now();
@@ -2793,7 +2800,7 @@ class AppState extends ChangeNotifier {
       _engineKey = null;
       _engine?.stop();
     }
-    final audioKey = ref.source == 'local'
+    final audioKey = ref.source == 'local' || !_cachesAudio(ref.source)
         ? null
         : '${cacheSpace(ref.source)}/${ref.id}';
     if (_cachingAudioKey != null && _cachingAudioKey != audioKey) {
@@ -3036,12 +3043,15 @@ class AppState extends ChangeNotifier {
   /// For [from] see [queueFrom]; for [name] see [queueName].
   /// [shuffled]: true shuffles (turns shuffle on and starts from a random song, ignoring [start]);
   /// false plays in order (turns shuffle off); null follows the current shuffle mode.
+  /// [startAt]: seconds into the starting song to begin at (a book resumes inside a long file);
+  /// null starts at the beginning.
   void playList(
     List<Track> ts, {
     int start = 0,
     String from = '',
     String name = '',
     bool? shuffled,
+    double? startAt,
   }) {
     if (ts.isEmpty) return;
     queueFrom = from;
@@ -3060,9 +3070,9 @@ class AppState extends ChangeNotifier {
     } else if (shuffle) {
       _shuffleRest();
     }
-    position = 0;
+    position = startAt ?? 0;
     playing = true;
-    _restartLoadedTrack();
+    _restartLoadedTrack(startAt ?? 0);
     notifyListeners();
     _sync();
   }
@@ -3078,11 +3088,12 @@ class AppState extends ChangeNotifier {
     _sync();
   }
 
-  void _restartLoadedTrack() {
+  /// Restarts the song already loaded in the engine at [at] seconds.
+  void _restartLoadedTrack([double at = 0]) {
     if (!_engineOnTrack) return;
     _scrubbing = false;
     _scrobbler.reset();
-    _seekEngine(Duration.zero);
+    _seekEngine(Duration(milliseconds: (at * 1000).round()));
     _playbackSoon(force: true);
   }
 

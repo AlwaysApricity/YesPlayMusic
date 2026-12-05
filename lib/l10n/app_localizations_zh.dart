@@ -1997,6 +1997,123 @@ class AppLocalizationsZh extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return '已用于「$action」';
   }
+
+  @override
+  String get navBooks => '有声书';
+
+  @override
+  String get booksTitle => '有声书';
+
+  @override
+  String get booksConnectTitle => '连接 Audiobookshelf';
+
+  @override
+  String get booksConnectHint =>
+      '填入你的 Audiobookshelf 服务器地址和 API 令牌，或用用户名和密码登录。播放进度会写回服务器。';
+
+  @override
+  String get booksServer => '服务器地址';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API 令牌';
+
+  @override
+  String get booksUsername => '用户名';
+
+  @override
+  String get booksPassword => '密码';
+
+  @override
+  String get booksUseToken => '用令牌';
+
+  @override
+  String get booksUseAccount => '用账号密码';
+
+  @override
+  String get booksConnect => '连接';
+
+  @override
+  String get booksConnecting => '正在连接…';
+
+  @override
+  String get booksDisconnect => '断开连接';
+
+  @override
+  String get booksRefresh => '刷新';
+
+  @override
+  String get booksLibrary => '书库';
+
+  @override
+  String get booksEmpty => '这个书库还没有书';
+
+  @override
+  String get booksFilterEmpty => '没有符合筛选条件的书';
+
+  @override
+  String get booksFilterAll => '全部';
+
+  @override
+  String get booksFilterTodo => '未转录';
+
+  @override
+  String get booksFilterDone => '已转录';
+
+  @override
+  String get booksStateDone => '已转录';
+
+  @override
+  String get booksStatePartial => '转录不完整';
+
+  @override
+  String get booksStateNone => '未转录';
+
+  @override
+  String get booksStateUnknown => '转录状态未知';
+
+  @override
+  String get booksContinue => '继续听';
+
+  @override
+  String get booksPlayFromStart => '从头播放';
+
+  @override
+  String get booksChapters => '章节';
+
+  @override
+  String get booksNoChapters => '这本书没有章节信息';
+
+  @override
+  String get booksFiles => '音频文件';
+
+  @override
+  String get booksNotFound => '找不到这本书';
+
+  @override
+  String get booksErrNetwork => '连不上服务器';
+
+  @override
+  String get booksErrUnauthorized => '令牌或账号无效';
+
+  @override
+  String get booksErrNotFound => '服务器上找不到这个资源';
+
+  @override
+  String get booksErrServer => '服务器出错了';
+
+  @override
+  String get booksErrBadResponse => '服务器的响应无法识别';
+
+  @override
+  String get booksErrBadTrack => '这个音频文件无法播放';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return '已听 $listened / $total';
+  }
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -3990,5 +4107,122 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String shortcutConflictUsedBy(String action) {
     return '已用於「$action」';
+  }
+
+  @override
+  String get navBooks => '有聲書';
+
+  @override
+  String get booksTitle => '有聲書';
+
+  @override
+  String get booksConnectTitle => '連線至 Audiobookshelf';
+
+  @override
+  String get booksConnectHint =>
+      '填入你的 Audiobookshelf 伺服器位址和 API 權杖，或用使用者名稱和密碼登入。播放進度會寫回伺服器。';
+
+  @override
+  String get booksServer => '伺服器位址';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API 權杖';
+
+  @override
+  String get booksUsername => '使用者名稱';
+
+  @override
+  String get booksPassword => '密碼';
+
+  @override
+  String get booksUseToken => '用權杖';
+
+  @override
+  String get booksUseAccount => '用帳號密碼';
+
+  @override
+  String get booksConnect => '連線';
+
+  @override
+  String get booksConnecting => '連線中…';
+
+  @override
+  String get booksDisconnect => '中斷連線';
+
+  @override
+  String get booksRefresh => '重新整理';
+
+  @override
+  String get booksLibrary => '書庫';
+
+  @override
+  String get booksEmpty => '這個書庫還沒有書';
+
+  @override
+  String get booksFilterEmpty => '沒有符合篩選條件的書';
+
+  @override
+  String get booksFilterAll => '全部';
+
+  @override
+  String get booksFilterTodo => '未轉錄';
+
+  @override
+  String get booksFilterDone => '已轉錄';
+
+  @override
+  String get booksStateDone => '已轉錄';
+
+  @override
+  String get booksStatePartial => '轉錄不完整';
+
+  @override
+  String get booksStateNone => '未轉錄';
+
+  @override
+  String get booksStateUnknown => '轉錄狀態未知';
+
+  @override
+  String get booksContinue => '繼續聽';
+
+  @override
+  String get booksPlayFromStart => '從頭播放';
+
+  @override
+  String get booksChapters => '章節';
+
+  @override
+  String get booksNoChapters => '這本書沒有章節資訊';
+
+  @override
+  String get booksFiles => '音訊檔案';
+
+  @override
+  String get booksNotFound => '找不到這本書';
+
+  @override
+  String get booksErrNetwork => '連不上伺服器';
+
+  @override
+  String get booksErrUnauthorized => '權杖或帳號無效';
+
+  @override
+  String get booksErrNotFound => '伺服器上找不到這個資源';
+
+  @override
+  String get booksErrServer => '伺服器發生錯誤';
+
+  @override
+  String get booksErrBadResponse => '無法辨識伺服器的回應';
+
+  @override
+  String get booksErrBadTrack => '這個音訊檔案無法播放';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return '已聽 $listened / $total';
   }
 }

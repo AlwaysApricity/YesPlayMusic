@@ -1324,15 +1324,20 @@ class _WhiteControls extends StatelessWidget {
       decoration: squircle(24, color: white),
       child: Row(
         children: [
-          b('previous', context.l10n.actionPrev, 28, 58, app.prev),
-          b(
-            app.playing ? 'pause' : 'play',
-            app.playing ? context.l10n.actionPause : context.l10n.actionPlay,
-            36,
-            58,
-            app.togglePlay,
+          // Expanded: the three 58-wide hits always fit the 174-wide pill.
+          Expanded(
+            child: b('previous', context.l10n.actionPrev, 28, 58, app.prev),
           ),
-          b('next', context.l10n.actionNext, 28, 58, app.next),
+          Expanded(
+            child: b(
+              app.playing ? 'pause' : 'play',
+              app.playing ? context.l10n.actionPause : context.l10n.actionPlay,
+              36,
+              58,
+              app.togglePlay,
+            ),
+          ),
+          Expanded(child: b('next', context.l10n.actionNext, 28, 58, app.next)),
         ],
       ),
     );

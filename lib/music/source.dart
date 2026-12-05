@@ -90,6 +90,11 @@ abstract class Source {
   Set<String> get ops;
   bool can(String op) => ops.contains(op);
 
+  /// Whether this source's audio may be downloaded into the audio disk cache.
+  /// Sources whose files already sit on a server's disk and are far bigger than
+  /// songs (audiobooks) return false, so they are streamed and never cached.
+  bool get cachesAudio => true;
+
   /// Search categories this source supports. Uses [SourceInfo.searchKinds] when
   /// declared; otherwise infers from [ops] (tracks always, albums / artists /
   /// playlists when the corresponding detail op is supported).

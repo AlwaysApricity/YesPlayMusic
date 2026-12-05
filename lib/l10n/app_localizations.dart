@@ -3572,6 +3572,234 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已用于「{action}」'**
   String shortcutConflictUsedBy(String action);
+
+  /// Sidebar button: the Books page (audiobooks from Audiobookshelf)
+  ///
+  /// In zh, this message translates to:
+  /// **'有声书'**
+  String get navBooks;
+
+  /// Title of the Books page
+  ///
+  /// In zh, this message translates to:
+  /// **'有声书'**
+  String get booksTitle;
+
+  /// Heading of the Audiobookshelf connection form
+  ///
+  /// In zh, this message translates to:
+  /// **'连接 Audiobookshelf'**
+  String get booksConnectTitle;
+
+  /// Explanation above the Audiobookshelf connection form
+  ///
+  /// In zh, this message translates to:
+  /// **'填入你的 Audiobookshelf 服务器地址和 API 令牌，或用用户名和密码登录。播放进度会写回服务器。'**
+  String get booksConnectHint;
+
+  /// Connection form: server address field label
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器地址'**
+  String get booksServer;
+
+  /// Connection form: placeholder for the server address
+  ///
+  /// In zh, this message translates to:
+  /// **'http://192.168.1.10:13378'**
+  String get booksServerHint;
+
+  /// Connection form: API token field label
+  ///
+  /// In zh, this message translates to:
+  /// **'API 令牌'**
+  String get booksToken;
+
+  /// Connection form: user name field label
+  ///
+  /// In zh, this message translates to:
+  /// **'用户名'**
+  String get booksUsername;
+
+  /// Connection form: password field label
+  ///
+  /// In zh, this message translates to:
+  /// **'密码'**
+  String get booksPassword;
+
+  /// Connection form tab: sign in with an API token
+  ///
+  /// In zh, this message translates to:
+  /// **'用令牌'**
+  String get booksUseToken;
+
+  /// Connection form tab: sign in with a user name and password
+  ///
+  /// In zh, this message translates to:
+  /// **'用账号密码'**
+  String get booksUseAccount;
+
+  /// Connection form submit button
+  ///
+  /// In zh, this message translates to:
+  /// **'连接'**
+  String get booksConnect;
+
+  /// Connection form submit button while connecting
+  ///
+  /// In zh, this message translates to:
+  /// **'正在连接…'**
+  String get booksConnecting;
+
+  /// Books page button: forget the server and its token
+  ///
+  /// In zh, this message translates to:
+  /// **'断开连接'**
+  String get booksDisconnect;
+
+  /// Books page button: reload the shelf
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新'**
+  String get booksRefresh;
+
+  /// Label above the library tags when the server has several book libraries
+  ///
+  /// In zh, this message translates to:
+  /// **'书库'**
+  String get booksLibrary;
+
+  /// Empty state: the library has no books
+  ///
+  /// In zh, this message translates to:
+  /// **'这个书库还没有书'**
+  String get booksEmpty;
+
+  /// Empty state: no books match the selected transcript filter
+  ///
+  /// In zh, this message translates to:
+  /// **'没有符合筛选条件的书'**
+  String get booksFilterEmpty;
+
+  /// Shelf filter tab: all books
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get booksFilterAll;
+
+  /// Shelf filter tab: books without a finished transcript
+  ///
+  /// In zh, this message translates to:
+  /// **'未转录'**
+  String get booksFilterTodo;
+
+  /// Shelf filter tab: books with a transcript
+  ///
+  /// In zh, this message translates to:
+  /// **'已转录'**
+  String get booksFilterDone;
+
+  /// Badge: the book has a transcript
+  ///
+  /// In zh, this message translates to:
+  /// **'已转录'**
+  String get booksStateDone;
+
+  /// Badge: transcript files exist but the index is missing
+  ///
+  /// In zh, this message translates to:
+  /// **'转录不完整'**
+  String get booksStatePartial;
+
+  /// Badge: the book has no transcript
+  ///
+  /// In zh, this message translates to:
+  /// **'未转录'**
+  String get booksStateNone;
+
+  /// Badge: the transcript state isn't known yet
+  ///
+  /// In zh, this message translates to:
+  /// **'转录状态未知'**
+  String get booksStateUnknown;
+
+  /// Book page button: resume at the saved position
+  ///
+  /// In zh, this message translates to:
+  /// **'继续听'**
+  String get booksContinue;
+
+  /// Book page button: play from the beginning
+  ///
+  /// In zh, this message translates to:
+  /// **'从头播放'**
+  String get booksPlayFromStart;
+
+  /// Book page section title: chapters
+  ///
+  /// In zh, this message translates to:
+  /// **'章节'**
+  String get booksChapters;
+
+  /// Book page: the book has no chapter list
+  ///
+  /// In zh, this message translates to:
+  /// **'这本书没有章节信息'**
+  String get booksNoChapters;
+
+  /// Book page section title: audio files
+  ///
+  /// In zh, this message translates to:
+  /// **'音频文件'**
+  String get booksFiles;
+
+  /// Book page: the book isn't on the shelf
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到这本书'**
+  String get booksNotFound;
+
+  /// Audiobookshelf error: the server can't be reached
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上服务器'**
+  String get booksErrNetwork;
+
+  /// Audiobookshelf error: the token or account was rejected
+  ///
+  /// In zh, this message translates to:
+  /// **'令牌或账号无效'**
+  String get booksErrUnauthorized;
+
+  /// Audiobookshelf error: the server doesn't have this resource
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器上找不到这个资源'**
+  String get booksErrNotFound;
+
+  /// Audiobookshelf error: the server returned an error
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器出错了'**
+  String get booksErrServer;
+
+  /// Audiobookshelf error: the answer couldn't be read
+  ///
+  /// In zh, this message translates to:
+  /// **'服务器的响应无法识别'**
+  String get booksErrBadResponse;
+
+  /// Audiobookshelf error: a book file can't be played
+  ///
+  /// In zh, this message translates to:
+  /// **'这个音频文件无法播放'**
+  String get booksErrBadTrack;
+
+  /// Book page: how much has been listened to, e.g. 1:02:03 / 12:30:00
+  ///
+  /// In zh, this message translates to:
+  /// **'已听 {listened} / {total}'**
+  String booksProgress(String listened, String total);
 }
 
 class _AppLocalizationsDelegate

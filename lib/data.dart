@@ -7,8 +7,9 @@ import 'music/models.dart' as m;
 
 // Data for the UI: Track.ref points to the song in its source.
 
-/// A cover can be a local absolute path, file:// or an http(s) URL.
+/// A cover can be a bundled asset, a local absolute path, file:// or an http(s) URL.
 ImageProvider coverImage(String id) {
+  if (id.startsWith('assets/')) return AssetImage(id);
   if (id.startsWith('http://') || id.startsWith('https://')) {
     return DiskCachedImage(id);
   }

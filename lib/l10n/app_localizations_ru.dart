@@ -2050,4 +2050,121 @@ class AppLocalizationsRu extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return 'Занято: «$action»';
   }
+
+  @override
+  String get navBooks => 'Аудиокниги';
+
+  @override
+  String get booksTitle => 'Аудиокниги';
+
+  @override
+  String get booksConnectTitle => 'Подключение к Audiobookshelf';
+
+  @override
+  String get booksConnectHint =>
+      'Укажите адрес сервера Audiobookshelf и API-токен или войдите по имени пользователя и паролю. Позиция прослушивания сохраняется на сервере.';
+
+  @override
+  String get booksServer => 'Адрес сервера';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API-токен';
+
+  @override
+  String get booksUsername => 'Имя пользователя';
+
+  @override
+  String get booksPassword => 'Пароль';
+
+  @override
+  String get booksUseToken => 'По токену';
+
+  @override
+  String get booksUseAccount => 'По учётной записи';
+
+  @override
+  String get booksConnect => 'Подключиться';
+
+  @override
+  String get booksConnecting => 'Подключение…';
+
+  @override
+  String get booksDisconnect => 'Отключиться';
+
+  @override
+  String get booksRefresh => 'Обновить';
+
+  @override
+  String get booksLibrary => 'Библиотека';
+
+  @override
+  String get booksEmpty => 'В этой библиотеке пока нет книг';
+
+  @override
+  String get booksFilterEmpty => 'Нет книг по этому фильтру';
+
+  @override
+  String get booksFilterAll => 'Все';
+
+  @override
+  String get booksFilterTodo => 'Без расшифровки';
+
+  @override
+  String get booksFilterDone => 'С расшифровкой';
+
+  @override
+  String get booksStateDone => 'Расшифровано';
+
+  @override
+  String get booksStatePartial => 'Расшифровано частично';
+
+  @override
+  String get booksStateNone => 'Без расшифровки';
+
+  @override
+  String get booksStateUnknown => 'Расшифровка неизвестна';
+
+  @override
+  String get booksContinue => 'Продолжить';
+
+  @override
+  String get booksPlayFromStart => 'С начала';
+
+  @override
+  String get booksChapters => 'Главы';
+
+  @override
+  String get booksNoChapters => 'У этой книги нет списка глав';
+
+  @override
+  String get booksFiles => 'Аудиофайлы';
+
+  @override
+  String get booksNotFound => 'Книга не найдена';
+
+  @override
+  String get booksErrNetwork => 'Не удаётся связаться с сервером';
+
+  @override
+  String get booksErrUnauthorized => 'Токен или учётная запись недействительны';
+
+  @override
+  String get booksErrNotFound => 'На сервере этого нет';
+
+  @override
+  String get booksErrServer => 'Сервер вернул ошибку';
+
+  @override
+  String get booksErrBadResponse => 'Не удалось прочитать ответ сервера';
+
+  @override
+  String get booksErrBadTrack => 'Этот аудиофайл нельзя воспроизвести';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return 'Прослушано $listened / $total';
+  }
 }

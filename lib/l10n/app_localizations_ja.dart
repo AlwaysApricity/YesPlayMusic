@@ -2008,4 +2008,121 @@ class AppLocalizationsJa extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return '「$action」で使用中';
   }
+
+  @override
+  String get navBooks => 'オーディオブック';
+
+  @override
+  String get booksTitle => 'オーディオブック';
+
+  @override
+  String get booksConnectTitle => 'Audiobookshelf に接続';
+
+  @override
+  String get booksConnectHint =>
+      'Audiobookshelf のサーバーアドレスと API トークンを入力するか、ユーザー名とパスワードでログインしてください。再生位置はサーバーに同期されます。';
+
+  @override
+  String get booksServer => 'サーバーアドレス';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API トークン';
+
+  @override
+  String get booksUsername => 'ユーザー名';
+
+  @override
+  String get booksPassword => 'パスワード';
+
+  @override
+  String get booksUseToken => 'トークンを使う';
+
+  @override
+  String get booksUseAccount => 'アカウントを使う';
+
+  @override
+  String get booksConnect => '接続';
+
+  @override
+  String get booksConnecting => '接続中…';
+
+  @override
+  String get booksDisconnect => '切断';
+
+  @override
+  String get booksRefresh => '更新';
+
+  @override
+  String get booksLibrary => 'ライブラリ';
+
+  @override
+  String get booksEmpty => 'このライブラリにはまだ本がありません';
+
+  @override
+  String get booksFilterEmpty => '条件に合う本がありません';
+
+  @override
+  String get booksFilterAll => 'すべて';
+
+  @override
+  String get booksFilterTodo => '文字起こしなし';
+
+  @override
+  String get booksFilterDone => '文字起こし済み';
+
+  @override
+  String get booksStateDone => '文字起こし済み';
+
+  @override
+  String get booksStatePartial => '文字起こしが不完全';
+
+  @override
+  String get booksStateNone => '文字起こしなし';
+
+  @override
+  String get booksStateUnknown => '文字起こし不明';
+
+  @override
+  String get booksContinue => '続きから再生';
+
+  @override
+  String get booksPlayFromStart => '最初から再生';
+
+  @override
+  String get booksChapters => 'チャプター';
+
+  @override
+  String get booksNoChapters => 'この本にはチャプター情報がありません';
+
+  @override
+  String get booksFiles => '音声ファイル';
+
+  @override
+  String get booksNotFound => 'この本が見つかりません';
+
+  @override
+  String get booksErrNetwork => 'サーバーに接続できません';
+
+  @override
+  String get booksErrUnauthorized => 'トークンまたはアカウントが無効です';
+
+  @override
+  String get booksErrNotFound => 'サーバーにこのリソースがありません';
+
+  @override
+  String get booksErrServer => 'サーバーでエラーが発生しました';
+
+  @override
+  String get booksErrBadResponse => 'サーバーの応答を読み取れません';
+
+  @override
+  String get booksErrBadTrack => 'この音声ファイルは再生できません';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return '$listened / $total を再生済み';
+  }
 }

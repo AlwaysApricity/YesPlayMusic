@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import 'analytics.dart';
 import 'binding.dart';
+import 'books/books_controller.dart';
 import 'cover_color.dart';
 import 'global_shortcuts.dart';
 import 'l10n/l10n.dart';
@@ -101,11 +102,13 @@ class _YesPlayMusicState extends State<YesPlayMusic>
       onResume: state.onAppResume,
       onExitRequested: () async {
         await _globalKeys.detach();
+        await BooksController.instance.flushProgress();
         await Analytics.instance.flush(timeout: const Duration(seconds: 2));
         return AppExitResponse.exit;
       },
     );
     state.initLocalLibrary();
+    BooksController.instance.attach(state);
     state.loadPlugins();
     state.startMcpIfEnabled();
     Updater.instance.start();

@@ -134,6 +134,42 @@ void main() {
     expect(t.getBottomRight(play).dy, lessThanOrEqualTo(640));
   });
 
+  testWidgets('library mini-player keeps every pill inside a narrow window', (
+    t,
+  ) async {
+    app.queue = [
+      Track.of(const m.Track(id: 'fixture', source: 'local', name: 'Track')),
+    ];
+    app.open('/library/albums');
+    await boot(t, width: 960);
+
+    // The bar used to be a fixed row of pills and clipped the last one.
+    expect(t.takeException(), isNull);
+    final queue = find.descendant(
+      of: find.byType(MiniPlayer),
+      matching: find.byWidgetPredicate((w) => w is Tap && w.tip == L.miniQueue),
+    );
+    expect(queue, findsOneWidget);
+    expect(t.getBottomRight(queue).dx, lessThanOrEqualTo(960));
+  });
+
+  testWidgets('light theme mini-player keeps its pills inside the window', (
+    t,
+  ) async {
+    final saved = P;
+    P = Palette.lightPalette;
+    addTearDown(() => P = saved);
+    app.queue = [
+      Track.of(const m.Track(id: 'fixture', source: 'local', name: 'Track')),
+    ];
+    app.open('/library/albums');
+    await boot(t, width: 960);
+
+    // The light theme draws a 1px border around each pill; when it was part of
+    // the decoration it inset the fixed-size controls row and overflowed by 2px.
+    expect(t.takeException(), isNull);
+  });
+
   for (final route in [
     'home',
     'discover',

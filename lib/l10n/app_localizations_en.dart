@@ -2042,4 +2042,121 @@ class AppLocalizationsEn extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return 'Used by “$action”';
   }
+
+  @override
+  String get navBooks => 'Books';
+
+  @override
+  String get booksTitle => 'Books';
+
+  @override
+  String get booksConnectTitle => 'Connect to Audiobookshelf';
+
+  @override
+  String get booksConnectHint =>
+      'Enter your Audiobookshelf server address and API token, or sign in with a user name and password. Your listening position is written back to the server.';
+
+  @override
+  String get booksServer => 'Server address';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'API token';
+
+  @override
+  String get booksUsername => 'User name';
+
+  @override
+  String get booksPassword => 'Password';
+
+  @override
+  String get booksUseToken => 'Use a token';
+
+  @override
+  String get booksUseAccount => 'Use an account';
+
+  @override
+  String get booksConnect => 'Connect';
+
+  @override
+  String get booksConnecting => 'Connecting…';
+
+  @override
+  String get booksDisconnect => 'Disconnect';
+
+  @override
+  String get booksRefresh => 'Refresh';
+
+  @override
+  String get booksLibrary => 'Library';
+
+  @override
+  String get booksEmpty => 'This library has no books yet';
+
+  @override
+  String get booksFilterEmpty => 'No books match this filter';
+
+  @override
+  String get booksFilterAll => 'All';
+
+  @override
+  String get booksFilterTodo => 'Not transcribed';
+
+  @override
+  String get booksFilterDone => 'Transcribed';
+
+  @override
+  String get booksStateDone => 'Transcribed';
+
+  @override
+  String get booksStatePartial => 'Partly transcribed';
+
+  @override
+  String get booksStateNone => 'Not transcribed';
+
+  @override
+  String get booksStateUnknown => 'Transcript unknown';
+
+  @override
+  String get booksContinue => 'Continue';
+
+  @override
+  String get booksPlayFromStart => 'Play from the start';
+
+  @override
+  String get booksChapters => 'Chapters';
+
+  @override
+  String get booksNoChapters => 'This book has no chapter list';
+
+  @override
+  String get booksFiles => 'Audio files';
+
+  @override
+  String get booksNotFound => 'This book wasn\'t found';
+
+  @override
+  String get booksErrNetwork => 'Can\'t reach the server';
+
+  @override
+  String get booksErrUnauthorized => 'The token or account isn\'t valid';
+
+  @override
+  String get booksErrNotFound => 'The server doesn\'t have this';
+
+  @override
+  String get booksErrServer => 'The server returned an error';
+
+  @override
+  String get booksErrBadResponse => 'The server\'s answer couldn\'t be read';
+
+  @override
+  String get booksErrBadTrack => 'This audio file can\'t be played';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return 'Listened $listened / $total';
+  }
 }

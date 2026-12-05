@@ -2064,4 +2064,123 @@ class AppLocalizationsFr extends AppLocalizations {
   String shortcutConflictUsedBy(String action) {
     return 'Utilisé par « $action »';
   }
+
+  @override
+  String get navBooks => 'Livres audio';
+
+  @override
+  String get booksTitle => 'Livres audio';
+
+  @override
+  String get booksConnectTitle => 'Se connecter à Audiobookshelf';
+
+  @override
+  String get booksConnectHint =>
+      'Saisissez l\'adresse de votre serveur Audiobookshelf et un jeton d\'API, ou connectez-vous avec un nom d\'utilisateur et un mot de passe. Votre position d\'écoute est renvoyée au serveur.';
+
+  @override
+  String get booksServer => 'Adresse du serveur';
+
+  @override
+  String get booksServerHint => 'http://192.168.1.10:13378';
+
+  @override
+  String get booksToken => 'Jeton d\'API';
+
+  @override
+  String get booksUsername => 'Nom d\'utilisateur';
+
+  @override
+  String get booksPassword => 'Mot de passe';
+
+  @override
+  String get booksUseToken => 'Utiliser un jeton';
+
+  @override
+  String get booksUseAccount => 'Utiliser un compte';
+
+  @override
+  String get booksConnect => 'Se connecter';
+
+  @override
+  String get booksConnecting => 'Connexion…';
+
+  @override
+  String get booksDisconnect => 'Se déconnecter';
+
+  @override
+  String get booksRefresh => 'Actualiser';
+
+  @override
+  String get booksLibrary => 'Bibliothèque';
+
+  @override
+  String get booksEmpty =>
+      'Cette bibliothèque ne contient pas encore de livres';
+
+  @override
+  String get booksFilterEmpty => 'Aucun livre ne correspond à ce filtre';
+
+  @override
+  String get booksFilterAll => 'Tous';
+
+  @override
+  String get booksFilterTodo => 'Non transcrits';
+
+  @override
+  String get booksFilterDone => 'Transcrits';
+
+  @override
+  String get booksStateDone => 'Transcrit';
+
+  @override
+  String get booksStatePartial => 'Partiellement transcrit';
+
+  @override
+  String get booksStateNone => 'Non transcrit';
+
+  @override
+  String get booksStateUnknown => 'Transcription inconnue';
+
+  @override
+  String get booksContinue => 'Reprendre';
+
+  @override
+  String get booksPlayFromStart => 'Lire depuis le début';
+
+  @override
+  String get booksChapters => 'Chapitres';
+
+  @override
+  String get booksNoChapters => 'Ce livre n\'a pas de liste de chapitres';
+
+  @override
+  String get booksFiles => 'Fichiers audio';
+
+  @override
+  String get booksNotFound => 'Ce livre est introuvable';
+
+  @override
+  String get booksErrNetwork => 'Serveur injoignable';
+
+  @override
+  String get booksErrUnauthorized => 'Jeton ou compte invalide';
+
+  @override
+  String get booksErrNotFound => 'Le serveur ne trouve pas cette ressource';
+
+  @override
+  String get booksErrServer => 'Le serveur a renvoyé une erreur';
+
+  @override
+  String get booksErrBadResponse =>
+      'La réponse du serveur n\'a pas pu être lue';
+
+  @override
+  String get booksErrBadTrack => 'Ce fichier audio ne peut pas être lu';
+
+  @override
+  String booksProgress(String listened, String total) {
+    return '$listened / $total écoutés';
+  }
 }
