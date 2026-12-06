@@ -118,7 +118,8 @@ class _Head extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(child: BookCover(book: book, size: 240)),
-              if (book.transcript == TranscriptState.done)
+              if (BooksController.instance.showMark &&
+                  book.transcript == TranscriptState.done)
                 const Positioned(
                   right: 12,
                   bottom: 12,
@@ -187,8 +188,6 @@ class _Head extends StatelessWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
-              transcriptBadge(context, book.transcript, showUnknown: true),
             ],
           ),
         ),

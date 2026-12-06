@@ -16,6 +16,12 @@ import 'settings.dart';
 
 enum BooksFilter { all, todo, done }
 
+/// How the shelf is laid out.
+enum BooksLayout { spine, grid }
+
+/// How the shelf is ordered.
+enum BooksSort { recent, title, author }
+
 class BooksController extends ChangeNotifier {
   BooksController._();
 
@@ -41,12 +47,21 @@ class BooksController extends ChangeNotifier {
   List<AbsLibrary> libraries = const [];
   List<AbsBook> books = const [];
   BooksFilter filter = BooksFilter.all;
+  BooksLayout layout = BooksLayout.spine;
+  BooksSort sort = BooksSort.recent;
+  bool showMark = true;
+
+  /// The book pulled out of the shelf; empty means the first one.
+  String shelfId = '';
   bool loading = false;
   bool connecting = false;
   AbsException? failure;
 
   final Map<String, AbsBook> _byId = {};
   DateTime _lastNotify = DateTime(0);
+
+  /// Pending write of the shelf preferences (see [selectBook]).
+  Timer? _saveSoon;
 
   // ───── Playback position sync ─────
   String _lastKey = '';
@@ -96,6 +111,7 @@ class BooksController extends ChangeNotifier {
 
   Future<void> restore() async {
     settings = await BooksSettings.load();
+    _applyPrefs();
     if (!settings.configured) {
       notifyListeners();
       return;
@@ -138,10 +154,12 @@ class BooksController extends ChangeNotifier {
         for (final l in libs)
           if (l.isBook) l,
       ];
-      settings = BooksSettings(
+      settings = settings.copyWith(
         server: normalized,
         token: tk,
         username: username.trim(),
+        // A new sign-in may not have the previously chosen library.
+        libraryId: '',
       );
       await settings.save();
       connecting = false;
@@ -162,6 +180,8 @@ class BooksController extends ChangeNotifier {
 
   Future<void> disconnect() async {
     final old = _source;
+    _saveSoon?.cancel();
+    _saveSoon = null;
     _source = null;
     client?.close();
     client = null;
@@ -171,6 +191,10 @@ class BooksController extends ChangeNotifier {
     _indexCache.clear();
     _lineCache.clear();
     settings = const BooksSettings();
+    layout = BooksLayout.spine;
+    sort = BooksSort.recent;
+    showMark = true;
+    shelfId = '';
     await BooksSettings.clear();
     if (old != null) await app.sources.remove(old.id);
     notifyListeners();
@@ -178,12 +202,7 @@ class BooksController extends ChangeNotifier {
 
   Future<void> selectLibrary(String id) async {
     if (settings.libraryId == id) return;
-    settings = BooksSettings(
-      server: settings.server,
-      token: settings.token,
-      username: settings.username,
-      libraryId: id,
-    );
+    settings = settings.copyWith(libraryId: id);
     await settings.save();
     books = const [];
     _byId.clear();
@@ -194,6 +213,63 @@ class BooksController extends ChangeNotifier {
     if (filter == f) return;
     filter = f;
     notifyListeners();
+  }
+
+  void setLayout(BooksLayout v) {
+    if (layout == v) return;
+    layout = v;
+    unawaited(_savePrefs());
+    notifyListeners();
+  }
+
+  void setSort(BooksSort v) {
+    if (sort == v) return;
+    sort = v;
+    unawaited(_savePrefs());
+    notifyListeners();
+  }
+
+  void setShowMark(bool v) {
+    if (showMark == v) return;
+    showMark = v;
+    unawaited(_savePrefs());
+    notifyListeners();
+  }
+
+  /// Remembers which book the shelf is showing. The shelf animates on its own,
+  /// so this doesn't need to rebuild the page, and the file is written once the
+  /// shelf stops instead of on every record it passes while scrolling.
+  void selectBook(String id) {
+    if (shelfId == id) return;
+    shelfId = id;
+    _saveSoon?.cancel();
+    _saveSoon = Timer(const Duration(milliseconds: 400), () {
+      _saveSoon = null;
+      unawaited(_savePrefs());
+    });
+  }
+
+  void _applyPrefs() {
+    layout = BooksLayout.values.firstWhere(
+      (v) => v.name == settings.layout,
+      orElse: () => BooksLayout.spine,
+    );
+    sort = BooksSort.values.firstWhere(
+      (v) => v.name == settings.sort,
+      orElse: () => BooksSort.recent,
+    );
+    showMark = settings.showMark;
+    shelfId = settings.shelfId;
+  }
+
+  Future<void> _savePrefs() async {
+    settings = settings.copyWith(
+      layout: layout.name,
+      sort: sort.name,
+      showMark: showMark,
+      shelfId: shelfId,
+    );
+    await settings.save();
   }
 
   // ───── Shelf ─────

@@ -2116,6 +2116,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get booksFilterDone => 'С расшифровкой';
 
   @override
+  String get booksView => 'Вид';
+
+  @override
+  String get booksViewSpine => 'Корешки';
+
+  @override
+  String get booksViewGrid => 'Сетка';
+
+  @override
+  String get booksSort => 'Сортировка';
+
+  @override
+  String get booksSortRecent => 'Недавно добавленные';
+
+  @override
+  String get booksSortTitle => 'Название A-Z';
+
+  @override
+  String get booksSortAuthor => 'Автор A-Z';
+
+  @override
+  String get booksShowMark => 'Показывать значок расшифровки';
+
+  @override
   String get booksStateDone => 'Расшифровано';
 
   @override

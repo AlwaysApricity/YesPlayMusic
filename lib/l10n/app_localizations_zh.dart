@@ -2063,6 +2063,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get booksFilterDone => '已转录';
 
   @override
+  String get booksView => '视图';
+
+  @override
+  String get booksViewSpine => '书脊';
+
+  @override
+  String get booksViewGrid => '网格';
+
+  @override
+  String get booksSort => '排序';
+
+  @override
+  String get booksSortRecent => '最近添加';
+
+  @override
+  String get booksSortTitle => '书名 A-Z';
+
+  @override
+  String get booksSortAuthor => '作者 A-Z';
+
+  @override
+  String get booksShowMark => '显示转录标记';
+
+  @override
   String get booksStateDone => '已转录';
 
   @override
@@ -4172,6 +4196,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get booksFilterDone => '已轉錄';
+
+  @override
+  String get booksView => '檢視';
+
+  @override
+  String get booksViewSpine => '書脊';
+
+  @override
+  String get booksViewGrid => '網格';
+
+  @override
+  String get booksSort => '排序';
+
+  @override
+  String get booksSortRecent => '最近加入';
+
+  @override
+  String get booksSortTitle => '書名 A-Z';
+
+  @override
+  String get booksSortAuthor => '作者 A-Z';
+
+  @override
+  String get booksShowMark => '顯示轉錄標記';
 
   @override
   String get booksStateDone => '已轉錄';

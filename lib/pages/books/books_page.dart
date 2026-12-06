@@ -8,13 +8,16 @@ import 'dart:math' as math;
 import 'package:flutter/widgets.dart';
 
 import '../../books/books_controller.dart';
+import '../../books/covers.dart';
 import '../../books/models.dart';
 import '../../l10n/l10n.dart';
+import '../../sort_order.dart';
 import '../../state.dart';
 import '../../theme.dart';
 import '../../ui.dart';
 import '../common.dart';
 import '../remote.dart' show Notice;
+import '../spine_shelf.dart';
 import 'shared.dart';
 
 /// Height of the header (title and controls); the content starts below it.
@@ -34,8 +37,10 @@ class BooksPage extends StatelessWidget {
     final c = BooksController.instance;
     return ListenableBuilder(
       listenable: c,
-      builder: (context, _) =>
-          c.connected ? const _ShelfView() : const _ConnectView(),
+      // Not const: the pages read the controller in build, and a canonical
+      // const widget would be identical to the previous one, so the subtree
+      // would not rebuild when the controller changes.
+      builder: (context, _) => c.connected ? _ShelfView() : _ConnectView(),
     );
   }
 }
@@ -48,7 +53,7 @@ class _ShelfView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        const Positioned.fill(top: _headerH, child: _Shelf()),
+        Positioned.fill(top: _headerH, child: _Shelf()),
         Positioned(
           left: 38,
           top: 72,
@@ -66,7 +71,7 @@ class _ShelfView extends StatelessWidget {
             ),
           ),
         ),
-        const Positioned(right: 40, top: 84, child: _Controls()),
+        Positioned(right: 40, top: 84, child: _Controls()),
       ],
     );
   }
@@ -102,9 +107,91 @@ class _Controls extends StatelessWidget {
           size: BtnSize.m,
           onTap: () => c.disconnect(),
         ),
+        const SizedBox(width: 8),
+        const _SettingsButton(),
       ],
     );
   }
+}
+
+/// Shelf options: layout, order and the transcript badge.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton();
+
+  @override
+  Widget build(BuildContext context) => Builder(
+    builder: (ctx) => IconBtn(
+      'gear',
+      size: BtnSize.m,
+      tip: context.l10n.navSettings,
+      onTap: () {
+        final box = ctx.findRenderObject() as RenderBox;
+        showMenu(
+          ctx,
+          box.localToGlobal(Offset(0, box.size.height + 6)),
+          _settingsMenu(ctx),
+        );
+      },
+    ),
+  );
+}
+
+MenuSpec _settingsMenu(BuildContext context) {
+  final c = BooksController.instance;
+  final l = context.l10n;
+  MenuItem radio(String label, bool checked, VoidCallback onTap) =>
+      MenuItem('', label, checked: checked, onTap: onTap);
+  return MenuSpec(
+    groups: [
+      [
+        MenuItem(
+          '',
+          l.booksView,
+          sub: [
+            radio(
+              l.booksViewSpine,
+              c.layout == BooksLayout.spine,
+              () => c.setLayout(BooksLayout.spine),
+            ),
+            radio(
+              l.booksViewGrid,
+              c.layout == BooksLayout.grid,
+              () => c.setLayout(BooksLayout.grid),
+            ),
+          ],
+        ),
+        MenuItem(
+          '',
+          l.booksSort,
+          sub: [
+            radio(
+              l.booksSortRecent,
+              c.sort == BooksSort.recent,
+              () => c.setSort(BooksSort.recent),
+            ),
+            radio(
+              l.booksSortTitle,
+              c.sort == BooksSort.title,
+              () => c.setSort(BooksSort.title),
+            ),
+            radio(
+              l.booksSortAuthor,
+              c.sort == BooksSort.author,
+              () => c.setSort(BooksSort.author),
+            ),
+          ],
+        ),
+      ],
+      [
+        MenuItem(
+          '',
+          l.booksShowMark,
+          checked: c.showMark,
+          onTap: () => c.setShowMark(!c.showMark),
+        ),
+      ],
+    ],
+  );
 }
 
 // ───── Shelf ─────
@@ -134,61 +221,208 @@ class _Shelf extends StatelessWidget {
         ),
       );
     }
-    return ScrollEdgeFade(
-      child: CustomScrollView(
-        slivers: [
-          // A failure that didn't empty the shelf (a refresh that couldn't reach the server).
-          if (c.failure != null)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(40, 4, 40, 8),
-              sliver: SliverToBoxAdapter(
-                child: Notice(
-                  absErrorText(c.failure!),
-                  action: l.actionRetry,
-                  onAction: () => c.refresh(),
-                ),
-              ),
-            ),
-          if (c.libraries.length > 1)
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(40, 4, 40, 20),
-              sliver: SliverToBoxAdapter(child: _LibraryTags()),
-            ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(40, 4, 40, 140),
-            sliver: SliverLayoutBuilder(
-              builder: (context, constraints) {
-                const gap = 24.0;
-                final cols = math.max(
-                  1,
-                  ((constraints.crossAxisExtent + gap) / (_cardW + gap))
-                      .floor(),
-                );
-                return SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisSpacing: gap,
-                    crossAxisSpacing: gap,
-                    mainAxisExtent: _cardH,
-                  ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => Align(
-                      alignment: Alignment.topLeft,
-                      child: SizedBox(
-                        width: _cardW,
-                        child: _BookCard(book: books[i]),
-                      ),
-                    ),
-                    childCount: books.length,
-                  ),
-                );
-              },
+    final ordered = _orderBooks(books, c.sort);
+    return Column(
+      children: [
+        // A failure that didn't empty the shelf (a refresh that couldn't reach the server).
+        if (c.failure != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(40, 4, 40, 8),
+            child: Notice(
+              absErrorText(c.failure!),
+              action: l.actionRetry,
+              onAction: () => c.refresh(),
             ),
           ),
-        ],
-      ),
+        if (c.libraries.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(40, 4, 40, 8),
+            child: _LibraryTags(),
+          ),
+        Expanded(
+          child: c.layout == BooksLayout.grid
+              ? _BooksGrid(books: ordered)
+              : _BooksSpine(books: ordered),
+        ),
+      ],
     );
   }
+}
+
+/// Shelf order: newest first, title A–Z, or author A–Z (both with Pinyin).
+List<AbsBook> _orderBooks(List<AbsBook> books, BooksSort sort) {
+  final list = List.of(books);
+  switch (sort) {
+    case BooksSort.title:
+      sortByPinyin(list, (b) => b.title);
+    case BooksSort.author:
+      sortByPinyin(
+        list,
+        (b) => b.author.isEmpty ? b.title : b.author,
+        tieBreaker: (a, b) => compareByPinyin(a.title, b.title),
+      );
+    case BooksSort.recent:
+      final at = {for (final (i, b) in list.indexed) b: i};
+      list.sort((a, b) {
+        final x = a.addedAt, y = b.addedAt;
+        if (x != null && y != null && x != y) return y.compareTo(x);
+        if (x != null && y == null) return -1;
+        if (x == null && y != null) return 1;
+        return at[a]!.compareTo(at[b]!);
+      });
+  }
+  return list;
+}
+
+/// Spine width from the length of the book, within the design's 42–64 range.
+double _bookSpine(AbsBook b) =>
+    b.duration <= 0 ? 48 : 42 + (b.duration / 3600).clamp(0, 22).toDouble();
+
+/// The book shelf: the same spines as the music library.
+class _BooksSpine extends StatelessWidget {
+  const _BooksSpine({required this.books});
+  final List<AbsBook> books;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = BooksController.instance;
+    final selected = books.any((b) => b.id == c.shelfId)
+        ? c.shelfId
+        : books.first.id;
+    return SpineShelf(
+      items: [for (final b in books) _item(b)],
+      selectedId: selected,
+      onSelect: c.selectBook,
+      onOpen: (id) => context.app.go('/books/${Uri.encodeComponent(id)}'),
+      timeline: (_, sel, pick) => _timeline(context, books, sel, pick),
+    );
+  }
+
+  SpineItem _item(AbsBook b) {
+    final c = BooksController.instance;
+    return SpineItem(
+      id: b.id,
+      title: b.title,
+      subtitle: b.author,
+      cover: b.coverUrl.isNotEmpty ? b.coverUrl : bookCoverAsset(b.id),
+      spine: _bookSpine(b),
+      detail: b.duration > 0 ? bookClock(b.duration) : '',
+      progress: b.hasProgress ? b.percent : null,
+      badge: c.showMark && b.transcript == TranscriptState.done
+          ? const TranscribedMark(size: 30)
+          : null,
+      onPlay: () => b.hasProgress && b.progress?.isFinished != true
+          ? c.resume(b)
+          : c.play(b),
+    );
+  }
+}
+
+/// The cover grid, kept as the other shelf layout.
+class _BooksGrid extends StatelessWidget {
+  const _BooksGrid({required this.books});
+  final List<AbsBook> books;
+
+  @override
+  Widget build(BuildContext context) => ScrollEdgeFade(
+    child: CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(40, 4, 40, 140),
+          sliver: SliverLayoutBuilder(
+            builder: (context, constraints) {
+              const gap = 24.0;
+              final cols = math.max(
+                1,
+                ((constraints.crossAxisExtent + gap) / (_cardW + gap)).floor(),
+              );
+              return SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
+                  mainAxisExtent: _cardH,
+                ),
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => Align(
+                    alignment: Alignment.topLeft,
+                    child: SizedBox(
+                      width: _cardW,
+                      child: _BookCard(book: books[i]),
+                    ),
+                  ),
+                  childCount: books.length,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Ticks under the book shelf: alphabet initials when ordered by title or author,
+/// the year added when ordered by date.
+Widget _timeline(
+  BuildContext context,
+  List<AbsBook> books,
+  int sel,
+  ValueChanged<int> pick,
+) {
+  final c = BooksController.instance;
+  final n = books.length;
+  final positions = [for (var i = 0; i < n; i++) i.toDouble()];
+  final to = math.max(1, n - 1).toDouble();
+  if (c.sort == BooksSort.recent) {
+    int yearOf(AbsBook b) => b.addedAt?.toLocal().year ?? 0;
+    final cur = yearOf(books[sel]);
+    final marks = <TickMark>[];
+    for (final (i, b) in books.indexed) {
+      final y = yearOf(b);
+      if (y <= 0 || (i > 0 && yearOf(books[i - 1]) == y)) continue;
+      marks.add((
+        pos: i.toDouble(),
+        text: '$y',
+        strong: y == cur,
+        level: y % 10 == 0 ? 2 : (y % 5 == 0 ? 1 : 0),
+      ));
+    }
+    return SpineTimeline(
+      from: 0,
+      to: to,
+      positions: positions,
+      marks: marks,
+      current: sel,
+      hoverLabel: (_, i) => books[i].title,
+      onPick: pick,
+    );
+  }
+  String label(AbsBook b) => c.sort == BooksSort.author
+      ? (b.author.isEmpty ? b.title : b.author)
+      : b.title;
+  String initial(AbsBook b) => sortInitial(label(b));
+  final cur = initial(books[sel]);
+  final seen = <String>{};
+  final marks = <TickMark>[
+    for (final (i, b) in books.indexed)
+      if (seen.add(initial(b)))
+        (
+          pos: i.toDouble(),
+          text: initial(b),
+          strong: initial(b) == cur,
+          level: 0,
+        ),
+  ];
+  return SpineTimeline(
+    from: 0,
+    to: to,
+    positions: positions,
+    marks: marks,
+    current: sel,
+    hoverLabel: (_, i) => books[i].title,
+    onPick: pick,
+  );
 }
 
 /// One library per tag; the shelf shows the selected one.
@@ -244,7 +478,8 @@ class _BookCard extends StatelessWidget {
                   Positioned.fill(
                     child: BookCover(book: book, size: _cardW),
                   ),
-                  if (book.transcript == TranscriptState.done)
+                  if (BooksController.instance.showMark &&
+                      book.transcript == TranscriptState.done)
                     const Positioned(
                       right: 8,
                       bottom: 8,

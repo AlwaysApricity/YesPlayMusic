@@ -2123,6 +2123,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get booksFilterDone => 'Transcritos';
 
   @override
+  String get booksView => 'Vista';
+
+  @override
+  String get booksViewSpine => 'Lomos';
+
+  @override
+  String get booksViewGrid => 'Cuadrícula';
+
+  @override
+  String get booksSort => 'Ordenar';
+
+  @override
+  String get booksSortRecent => 'Añadidos recientemente';
+
+  @override
+  String get booksSortTitle => 'Título A-Z';
+
+  @override
+  String get booksSortAuthor => 'Autor A-Z';
+
+  @override
+  String get booksShowMark => 'Mostrar marca de transcripción';
+
+  @override
   String get booksStateDone => 'Transcrito';
 
   @override

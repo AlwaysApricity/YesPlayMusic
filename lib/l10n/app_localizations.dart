@@ -3699,6 +3699,54 @@ abstract class AppLocalizations {
   /// **'已转录'**
   String get booksFilterDone;
 
+  /// Books shelf settings: submenu with the shelf layout
+  ///
+  /// In zh, this message translates to:
+  /// **'视图'**
+  String get booksView;
+
+  /// Shelf layout: books shown as spines, like the music records
+  ///
+  /// In zh, this message translates to:
+  /// **'书脊'**
+  String get booksViewSpine;
+
+  /// Shelf layout: books shown as a cover grid
+  ///
+  /// In zh, this message translates to:
+  /// **'网格'**
+  String get booksViewGrid;
+
+  /// Books shelf settings: submenu with the order
+  ///
+  /// In zh, this message translates to:
+  /// **'排序'**
+  String get booksSort;
+
+  /// Sort books by when they were added, newest first
+  ///
+  /// In zh, this message translates to:
+  /// **'最近添加'**
+  String get booksSortRecent;
+
+  /// Sort books by title A-Z
+  ///
+  /// In zh, this message translates to:
+  /// **'书名 A-Z'**
+  String get booksSortTitle;
+
+  /// Sort books by author A-Z
+  ///
+  /// In zh, this message translates to:
+  /// **'作者 A-Z'**
+  String get booksSortAuthor;
+
+  /// Toggle: draw the transcript badge on a book's cover
+  ///
+  /// In zh, this message translates to:
+  /// **'显示转录标记'**
+  String get booksShowMark;
+
   /// Badge: the book has a transcript
   ///
   /// In zh, this message translates to:

@@ -2074,6 +2074,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get booksFilterDone => '文字起こし済み';
 
   @override
+  String get booksView => '表示';
+
+  @override
+  String get booksViewSpine => '背表紙';
+
+  @override
+  String get booksViewGrid => 'グリッド';
+
+  @override
+  String get booksSort => '並び替え';
+
+  @override
+  String get booksSortRecent => '最近追加';
+
+  @override
+  String get booksSortTitle => 'タイトル A-Z';
+
+  @override
+  String get booksSortAuthor => '作者 A-Z';
+
+  @override
+  String get booksShowMark => '文字起こしマークを表示';
+
+  @override
   String get booksStateDone => '文字起こし済み';
 
   @override

@@ -2074,6 +2074,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get booksFilterDone => '전사됨';
 
   @override
+  String get booksView => '보기';
+
+  @override
+  String get booksViewSpine => '책등';
+
+  @override
+  String get booksViewGrid => '격자';
+
+  @override
+  String get booksSort => '정렬';
+
+  @override
+  String get booksSortRecent => '최근 추가';
+
+  @override
+  String get booksSortTitle => '제목 A-Z';
+
+  @override
+  String get booksSortAuthor => '저자 A-Z';
+
+  @override
+  String get booksShowMark => '전사 표시 보이기';
+
+  @override
   String get booksStateDone => '전사됨';
 
   @override

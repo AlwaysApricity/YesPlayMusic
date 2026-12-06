@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 
 import 'cache/image_cache.dart';
@@ -364,6 +365,9 @@ class CoverColors extends ChangeNotifier {
     if (id.startsWith('http://') || id.startsWith('https://')) {
       // Shares the disk cache with cover display, downloads only once
       return ImageDiskCache.instance.bytes(id);
+    }
+    if (id.startsWith('assets/')) {
+      return (await rootBundle.load(id)).buffer.asUint8List();
     }
     final path = id.startsWith('file://') ? Uri.parse(id).toFilePath() : id;
     return File(path).readAsBytes();

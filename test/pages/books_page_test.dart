@@ -9,6 +9,7 @@ import 'package:yesplaymusic/books/books_controller.dart';
 import 'package:yesplaymusic/l10n/l10n.dart';
 import 'package:yesplaymusic/pages/books/books_page.dart';
 import 'package:yesplaymusic/pages/books/shared.dart';
+import 'package:yesplaymusic/pages/spine_shelf.dart';
 import 'package:yesplaymusic/state.dart';
 
 import '../books/fake_abs.dart';
@@ -111,6 +112,21 @@ void main() {
     expect(find.byType(TranscribedMark), findsOneWidget);
     expect(t.takeException(), isNull);
 
+    // Shelf settings apply immediately, without leaving the page.
+    expect(find.byType(SpineShelf), findsOneWidget);
+    c.setLayout(BooksLayout.grid);
+    await _frames(t);
+    expect(find.byType(SpineShelf), findsNothing);
+    c.setLayout(BooksLayout.spine);
+    await _frames(t);
+    expect(find.byType(SpineShelf), findsOneWidget);
+    c.setShowMark(false);
+    await _frames(t);
+    expect(find.byType(TranscribedMark), findsNothing);
+    c.setShowMark(true);
+    await _frames(t);
+    expect(find.byType(TranscribedMark), findsOneWidget);
+
     await t.tap(find.text('Book One'));
     await _frames(t);
     expect(app.path, '/books/item-1');
@@ -119,6 +135,9 @@ void main() {
     expect(find.text('Chapter 2'), findsOneWidget);
     expect(find.text(L.booksFiles), findsOneWidget);
     expect(find.text(L.booksContinue), findsOneWidget);
+    // The detail page doesn't restate the transcript state as a banner.
+    expect(find.text(L.booksStateDone), findsNothing);
+    expect(find.text(L.booksStatePartial), findsNothing);
     expect(t.takeException(), isNull);
   });
 }

@@ -1,4 +1,4 @@
-// Small pieces shared by the Books pages: error text, durations and the transcript badge.
+// Small pieces shared by the Books pages: error text, durations and the cover widgets.
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -8,7 +8,6 @@ import '../../books/covers.dart';
 import '../../books/models.dart';
 import '../../l10n/l10n.dart';
 import '../../theme.dart';
-import '../../ui.dart';
 import '../remote.dart' show Art;
 
 /// Why an Audiobookshelf request failed, followed by the server's own words when it sent any.
@@ -30,23 +29,6 @@ String bookClock(double seconds) {
   final h = s ~/ 3600, m = (s % 3600) ~/ 60, sec = s % 60;
   String two(int v) => v.toString().padLeft(2, '0');
   return h > 0 ? '$h:${two(m)}:${two(sec)}' : '$m:${two(sec)}';
-}
-
-/// The transcript state of a book as a badge; [showUnknown] also labels a state that
-/// isn't known yet (the files of the book haven't been fetched).
-Widget transcriptBadge(
-  BuildContext context,
-  TranscriptState state, {
-  bool showUnknown = false,
-}) {
-  final l = context.l10n;
-  return switch (state) {
-    TranscriptState.done => UiBadge(l.booksStateDone, accented: true),
-    TranscriptState.partial => UiBadge(l.booksStatePartial),
-    TranscriptState.none => UiBadge(l.booksStateNone),
-    TranscriptState.unknown =>
-      showUnknown ? UiBadge(l.booksStateUnknown) : const SizedBox.shrink(),
-  };
 }
 
 /// A book's own artwork, or one of the abstract covers when the server has none.

@@ -2128,6 +2128,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get booksFilterDone => 'Transkribiert';
 
   @override
+  String get booksView => 'Ansicht';
+
+  @override
+  String get booksViewSpine => 'Buchrücken';
+
+  @override
+  String get booksViewGrid => 'Raster';
+
+  @override
+  String get booksSort => 'Sortierung';
+
+  @override
+  String get booksSortRecent => 'Zuletzt hinzugefügt';
+
+  @override
+  String get booksSortTitle => 'Titel A-Z';
+
+  @override
+  String get booksSortAuthor => 'Autor A-Z';
+
+  @override
+  String get booksShowMark => 'Transkript-Markierung anzeigen';
+
+  @override
   String get booksStateDone => 'Transkribiert';
 
   @override
