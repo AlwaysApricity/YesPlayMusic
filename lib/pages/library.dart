@@ -2,8 +2,6 @@ import 'dart:math' as math;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart' show listEquals;
-import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../cover_color.dart';
@@ -17,6 +15,7 @@ import '../ui.dart';
 import 'artist_cloud_layout.dart';
 import 'common.dart';
 import 'settings.dart' show openPluginSettings;
+import 'spine_shelf.dart';
 import 'remote.dart' show Notice, errorText;
 import 'links.dart';
 
@@ -315,28 +314,7 @@ class _AlbumsBody extends StatefulWidget {
   State<_AlbumsBody> createState() => _AlbumsBodyState();
 }
 
-class _AlbumsBodyState extends State<_AlbumsBody>
-    with SingleTickerProviderStateMixin {
-  final _focus = FocusNode();
-
-  // Feel copied from Coverflow:
-  // - the whole shelf is driven by one continuous position [_anim] (selected index, may be fractional);
-  //   each record's position and how far it's pulled out are functions of it, with no separate animations;
-  // - dragging (mouse and trackpad both through GestureDetector) moves one record per fixed [_dragPx];
-  // - on release, continue 0.15 s at the current velocity, round, and spring into place; one record per wheel notch;
-  // - the selection doesn't change while dragging, only when settled.
-  late final AnimationController _anim = AnimationController.unbounded(
-    vsync: this,
-  )..addStatusListener((_) => mounted ? setState(() {}) : null);
-  int _target = -1; // index to stop at; -1 means not positioned yet
-  double? _drag; // continuous position while dragging
-
-  /// Design size: shelf + timeline in a 760-high area (1440×900 window).
-  static const _designH = 760.0;
-
-  /// How far to drag (design pixels) per record, same as Coverflow.
-  static const _dragPx = 115.0;
-
+class _AlbumsBodyState extends State<_AlbumsBody> {
   List<Album> _order(int sort) {
     final list = List.of(_shelf(context.appRead));
     if (sort == 0) {
@@ -355,29 +333,6 @@ class _AlbumsBodyState extends State<_AlbumsBody>
     return list;
   }
 
-  /// Selects record [i] and springs over to it.
-  void _goTo(List<Album> list, int i) {
-    _target = i.clamp(0, list.length - 1);
-    _drag = null;
-    _anim.animateTo(
-      _target.toDouble(),
-      duration: const Duration(milliseconds: 520),
-      curve: const SpringCurve(bounce: 0.06),
-    );
-    final app = context.appRead;
-    if (list[_target].id != app.shelfId) {
-      app.update(() => app.shelfId = list[_target].id);
-    }
-    setState(() {});
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.app;
@@ -390,185 +345,33 @@ class _AlbumsBodyState extends State<_AlbumsBody>
       context.l10n.libraryNoAlbums,
     );
     if (empty != null || list.isEmpty) return empty ?? const SizedBox();
-    final n = list.length;
     final sel = math.max(0, list.indexWhere((a) => a.id == app.shelfId));
-    if (_target < 0) {
-      // First display: stop right at the selected record
-      _target = sel;
-      _anim.value = sel.toDouble();
-    } else if (sel != _target && _drag == null) {
-      // Selection changed elsewhere (sorting, menu): slide over
-      _target = sel;
-      _anim.animateTo(
-        sel.toDouble(),
-        duration: const Duration(milliseconds: 520),
-        curve: const SpringCurve(bounce: 0.06),
-      );
-    }
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: (_, e) {
-        if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
-          return KeyEventResult.ignored;
-        }
-        if (e.logicalKey == LogicalKeyboardKey.arrowRight) {
-          _goTo(list, _target + 1);
-          return KeyEventResult.handled;
-        }
-        if (e.logicalKey == LogicalKeyboardKey.arrowLeft) {
-          _goTo(list, _target - 1);
-          return KeyEventResult.handled;
-        }
-        if (e.logicalKey == LogicalKeyboardKey.enter) {
-          app.go(AppState.albumRoute(list[_target].id));
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
+    return SpineShelf(
+      items: [
+        for (final a in list)
+          SpineItem(
+            id: a.id,
+            title: a.title,
+            subtitle: a.artist,
+            cover: a.cover,
+            spine: a.spine,
+            detail: _releasedText(a),
+            onPlay: () => app.playAlbumById(a.id),
+            onMenu: (ctx, at) => showMenu(ctx, at, albumMenu(ctx, a)),
+          ),
+      ],
+      selectedId: list[sel].id,
+      onSelect: (id) {
+        if (id != app.shelfId) app.update(() => app.shelfId = id);
       },
-      // The whole block scales with window height, with width converted proportionally, so proportions stay the same at any window size
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final s = (box.maxHeight / _designH).clamp(0.55, 2.0);
-          return FittedBox(
-            fit: BoxFit.contain,
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: box.maxWidth / s,
-              height: box.maxHeight / s,
-              child: Column(
-                children: [
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: 548,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onHorizontalDragStart: (_) {
-                        _anim.stop();
-                        _drag = _anim.value;
-                      },
-                      onHorizontalDragUpdate: (d) {
-                        if (_drag == null) return;
-                        _drag = (_drag! - d.delta.dx / _dragPx).clamp(
-                          -0.4,
-                          n - 1 + 0.4,
-                        );
-                        _anim.value = _drag!;
-                      },
-                      onHorizontalDragEnd: (d) {
-                        if (_drag == null) return;
-                        final v =
-                            _drag! -
-                            d.velocity.pixelsPerSecond.dx / _dragPx * 0.15;
-                        _goTo(list, v.round());
-                      },
-                      onHorizontalDragCancel: () {
-                        if (_drag != null) _goTo(list, _drag!.round());
-                      },
-                      child: Listener(
-                        // One record per mouse wheel notch
-                        onPointerSignal: (e) {
-                          if (e is PointerScrollEvent) {
-                            final d =
-                                e.scrollDelta.dx.abs() > e.scrollDelta.dy.abs()
-                                ? e.scrollDelta.dx
-                                : e.scrollDelta.dy;
-                            if (d.abs() > 4) {
-                              _goTo(list, _target + d.sign.toInt());
-                            }
-                          }
-                        },
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: AnimatedBuilder(
-                                animation: _anim,
-                                builder: (_, _) {
-                                  final pos = _anim.value;
-                                  final still =
-                                      _drag == null && !_anim.isAnimating;
-                                  return ClipRect(
-                                    child: CustomMultiChildLayout(
-                                      delegate: _CenterShelf(n: n, pos: pos),
-                                      children: [
-                                        for (var i = 0; i < n; i++)
-                                          LayoutId(
-                                            id: i,
-                                            child: FadeIn(
-                                              key: ValueKey(list[i].id),
-                                              delay: math.min(
-                                                (i - sel).abs() * 25,
-                                                400,
-                                              ),
-                                              dy: 24,
-                                              child: _ShelfItem(
-                                                album: list[i],
-                                                open: _shelfOpen(i, pos),
-                                                still: still,
-                                                onTap: () => i == _target
-                                                    ? app.go(
-                                                        AppState.albumRoute(
-                                                          list[i].id,
-                                                        ),
-                                                      )
-                                                    : _goTo(list, i),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                            // Fade out on both edges
-                            for (final left in [true, false])
-                              Positioned(
-                                left: left ? 0 : null,
-                                right: left ? null : 0,
-                                top: 0,
-                                bottom: 0,
-                                width: 120,
-                                child: IgnorePointer(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: left
-                                            ? Alignment.centerRight
-                                            : Alignment.centerLeft,
-                                        end: left
-                                            ? Alignment.centerLeft
-                                            : Alignment.centerRight,
-                                        colors: [
-                                          P.ground.withValues(alpha: 0),
-                                          P.ground,
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  // 12 from the shelf bottom to the timeline top (final · Library · Albums v16)
-                  const SizedBox(height: 12),
-                  _timeline(list, _target),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+      onOpen: (id) => app.go(AppState.albumRoute(id)),
+      timeline: (_, selected, onPick) => _timeline(list, selected, onPick),
     );
   }
 
   /// Timeline. Sorted by release time: when albums were added to the library, spread evenly per the design when all unknown;
   /// sorted by title: spread evenly in shelf order, with initials below (final · spine timeline D′).
-  Widget _timeline(List<Album> list, int sel) {
-    void pick(int i) => _goTo(list, i);
+  Widget _timeline(List<Album> list, int sel, ValueChanged<int> pick) {
     if (context.appRead.shelfSort == 0) {
       String initial(Album a) => sortInitial(a.title);
 
@@ -584,7 +387,7 @@ class _AlbumsBodyState extends State<_AlbumsBody>
               level: 0,
             ),
       ];
-      return _Timeline(
+      return SpineTimeline(
         from: 0,
         to: math.max(1, list.length - 1).toDouble(),
         positions: [for (var i = 0; i < list.length; i++) i.toDouble()],
@@ -615,7 +418,7 @@ class _AlbumsBodyState extends State<_AlbumsBody>
       return a.year > 0 ? '${a.year}' : a.title;
     }
 
-    return _Timeline(
+    return SpineTimeline(
       from: 0,
       to: math.max(1, list.length - 1).toDouble(),
       positions: [for (var i = 0; i < list.length; i++) i.toDouble()],
@@ -625,532 +428,6 @@ class _AlbumsBodyState extends State<_AlbumsBody>
       onPick: pick,
     );
   }
-}
-
-/// How far record [i] is pulled out at continuous position [pos]: 1 at the center, back to a spine one slot away.
-/// Like the front cover in Coverflow turning to the side, it depends only on the distance from the current position.
-double _shelfOpen(int i, double pos) => (1 - (i - pos).abs()).clamp(0.0, 1.0);
-
-/// Shelf layout: spines laid out left to right (spacing 4), shifted so the "current position" lands in the center.
-/// [pos] can be fractional, interpolating between neighbouring centers; each width is also a function of pos,
-/// so the same pos always gives the same layout, and dragging, resting and animating never jitter.
-class _CenterShelf extends MultiChildLayoutDelegate {
-  _CenterShelf({required this.n, required this.pos});
-  final int n;
-  final double pos;
-
-  @override
-  void performLayout(Size size) {
-    final sizes = <Size>[];
-    for (var i = 0; i < n; i++) {
-      sizes.add(layoutChild(i, BoxConstraints.loose(size)));
-    }
-    final centers = <double>[];
-    var x = 0.0;
-    for (final sz in sizes) {
-      centers.add(x + sz.width / 2);
-      x += sz.width + 4;
-    }
-    // Allow dragging a little past both ends (rubber band), extrapolating from the outermost slot
-    final double anchor;
-    if (n == 1) {
-      anchor = centers[0] + pos * 48;
-    } else {
-      final lo = pos.floor().clamp(0, n - 2);
-      anchor = centers[lo] + (centers[lo + 1] - centers[lo]) * (pos - lo);
-    }
-    final shift = size.width / 2 - anchor;
-    x = 0;
-    for (var i = 0; i < n; i++) {
-      positionChild(i, Offset(shift + x, size.height - sizes[i].height));
-      x += sizes[i].width + 4;
-    }
-  }
-
-  @override
-  bool shouldRelayout(_CenterShelf old) => old.n != n || old.pos != pos;
-}
-
-class _ShelfItem extends StatelessWidget {
-  const _ShelfItem({
-    required this.album,
-    required this.open,
-    required this.still,
-    required this.onTap,
-  });
-  final Album album;
-
-  /// How far it's pulled out, 0–1, computed directly from the shelf's continuous position (see [_shelfOpen]).
-  final double open;
-
-  /// The shelf is at rest; only at rest does hovering lift the spine.
-  final bool still;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: CoverColors.instance,
-      builder: (context, _) => _build(context),
-    );
-  }
-
-  Widget _build(BuildContext context) {
-    final al = album;
-    // Spines and cards use colors extracted from the cover
-    final pal = CoverColors.instance.peek(al.cover) ?? CoverPalette.fallback;
-    final bg = pal.card;
-    final fg = pal.onCard;
-    return Tap(
-      onTap: onTap,
-      onMenu: (p) => showMenu(context, p, albumMenu(context, al)),
-      builder: (_, h, _) => Builder(
-        builder: (context) {
-          final o = open;
-          final w = al.spine + (420 - al.spine) * o;
-          final hgt = 512 + 36 * o;
-          return AnimatedSlide(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            offset: Offset(0, h && still && o == 0 ? -10 / hgt : 0),
-            child: Container(
-              width: math.max(w, 1),
-              height: hgt,
-              margin: EdgeInsets.symmetric(horizontal: 8 * o),
-              decoration: squircle(
-                8 + 10 * o,
-                color: bg,
-                shadows: o > 0.01
-                    ? [
-                        BoxShadow(
-                          color: ba(0.67 * o),
-                          blurRadius: 48,
-                          offset: Offset(0, 24 * o),
-                          spreadRadius: -8,
-                        ),
-                      ]
-                    : null,
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  // Spine
-                  if (o < 0.6)
-                    Positioned.fill(
-                      child: Opacity(
-                        opacity: (1 - o / 0.6).clamp(0.0, 1.0),
-                        child: OverflowBox(
-                          alignment: Alignment.topLeft,
-                          maxWidth: al.spine,
-                          minWidth: al.spine,
-                          child: Stack(
-                            children: [
-                              Positioned(
-                                top: 18,
-                                left: 0,
-                                right: 0,
-                                height: hgt - al.spine - 30,
-                                child: RotatedBox(
-                                  quarterTurns: 1,
-                                  // Align loosens the cross-axis constraint so text centers within the spine width
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.baseline,
-                                      textBaseline: TextBaseline.alphabetic,
-                                      children: [
-                                        Flexible(
-                                          flex: 2,
-                                          child: tx(
-                                            al.title,
-                                            15,
-                                            w: w800,
-                                            f: F.semi,
-                                            c: fg,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Flexible(
-                                          child: tx(
-                                            al.artist,
-                                            11,
-                                            w: w600,
-                                            c: fg.withValues(alpha: 0.7),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                left: 6,
-                                bottom: 6,
-                                child: Cover(
-                                  al.cover,
-                                  w: al.spine - 12,
-                                  h: al.spine - 12,
-                                  r: 4,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  // The pulled-out card
-                  if (o > 0.4)
-                    Positioned(
-                      left: 20,
-                      top: 20,
-                      child: Opacity(
-                        opacity: ((o - 0.4) / 0.6).clamp(0.0, 1.0),
-                        // Constrain width only: fallback fonts for CJK titles have taller line heights, so a fixed height would overflow
-                        child: SizedBox(
-                          width: 380,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Cover(al.cover, w: 380, h: 380, r: 10),
-                              const SizedBox(height: 10),
-                              tx(al.title, 30, w: w900, f: F.wide, c: fg),
-                              const SizedBox(height: 6),
-                              Padding(
-                                padding: const EdgeInsets.only(left: 2),
-                                // Leave a gap between artist and release year, with the year a bit fainter
-                                child: Row(
-                                  children: [
-                                    Flexible(
-                                      child: tx(
-                                        al.artist,
-                                        13,
-                                        w: w600,
-                                        c: fg.withValues(alpha: 0.75),
-                                      ),
-                                    ),
-                                    if (_releasedText(al).isNotEmpty) ...[
-                                      const SizedBox(width: 12),
-                                      tx(
-                                        _releasedText(al),
-                                        13,
-                                        w: w600,
-                                        c: fg.withValues(alpha: 0.5),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Tap(
-                                    tip: context.l10n.actionPlay,
-                                    // Play the whole album (plugins fetch the tracks first)
-                                    onTap: () =>
-                                        context.appRead.playAlbumById(al.id),
-                                    builder: (_, h, p) => PressScale(
-                                      pressed: p,
-                                      hover: h,
-                                      up: 1.06,
-                                      child: Container(
-                                        width: 56,
-                                        height: 56,
-                                        decoration: const BoxDecoration(
-                                          color: white,
-                                          shape: BoxShape.circle,
-                                        ),
-                                        alignment: Alignment.center,
-                                        // The icon's triangle is already placed at its visual center; no extra shift right
-                                        child: const Ico(
-                                          'play',
-                                          size: 24,
-                                          color: darkInk,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Builder(
-                                    builder: (ctx) => IconBtn(
-                                      'more',
-                                      size: BtnSize.m,
-                                      onCover: true,
-                                      onLightCover: pal.darkText,
-                                      tip: context.l10n.actionMore,
-                                      onTap: () {
-                                        final box =
-                                            ctx.findRenderObject() as RenderBox;
-                                        showMenu(
-                                          ctx,
-                                          box.localToGlobal(
-                                            Offset(0, box.size.height + 6),
-                                          ),
-                                          albumMenu(ctx, al),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// The "water column" ticks below the shelf (final · spine timeline, hover style D):
-/// the bulge follows only the current album; the column under the cursor becomes a white 60% pointer, with its time or album name above.
-class _Timeline extends StatefulWidget {
-  const _Timeline({
-    required this.positions,
-    required this.current,
-    required this.onPick,
-    required this.hoverLabel,
-    this.from = 2019,
-    this.to = 2026,
-    this.marks,
-  });
-  final List<double> positions;
-
-  /// Start and end of the ticks (years when sorted by release time, album index when sorted by title).
-  final double from, to;
-  final int current;
-  final ValueChanged<int> onPick;
-
-  /// Text above the pointer: arguments are the tick value at the cursor and the nearest album.
-  final String Function(double pos, int nearest) hoverLabel;
-
-  /// Tick labels at the bottom; labelled by year when empty.
-  final List<TickMark>? marks;
-
-  @override
-  State<_Timeline> createState() => _TimelineState();
-}
-
-class _TimelineState extends State<_Timeline> {
-  double? _hx;
-  // Kept after leaving so the pointer is drawn in place while fading out
-  double _lastHx = 0;
-
-  int _nearest(double pos) {
-    var best = 0;
-    var bd = double.infinity;
-    for (var i = 0; i < widget.positions.length; i++) {
-      final dd = (widget.positions[i] - pos).abs();
-      if (dd < bd) {
-        bd = dd;
-        best = i;
-      }
-    }
-    return best;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final from = widget.from, to = widget.to;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 40),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final w = box.maxWidth;
-          final span = (w - 3) / (to - from);
-          final curX = (widget.positions[widget.current] - from) * span;
-          // Snap the pointer to the nearest tick
-          final n = ((w - 3) / TicksPainter.step).floor();
-          final hi = (_lastHx / TicksPainter.step).round().clamp(0, n);
-          final hpos = from + hi * TicksPainter.step / span;
-          return MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onHover: (e) => setState(() => _hx = _lastHx = e.localPosition.dx),
-            onExit: (_) => setState(() => _hx = null),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) =>
-                  widget.onPick(_nearest(from + d.localPosition.dx / span)),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(end: curX),
-                duration: const Duration(milliseconds: 420),
-                curve: Curves.easeOutCubic,
-                builder: (_, cx, _) => TweenAnimationBuilder<double>(
-                  tween: Tween(end: _hx != null ? 1 : 0),
-                  duration: const Duration(milliseconds: 120),
-                  curve: Curves.easeOut,
-                  builder: (_, t, _) => CustomPaint(
-                    size: Size(w, TicksPainter.height),
-                    painter: TicksPainter(
-                      curX: cx,
-                      hover: hi,
-                      hoverT: t,
-                      hoverLabel: t > 0
-                          ? widget.hoverLabel(hpos, _nearest(hpos))
-                          : '',
-                      from: from,
-                      to: to,
-                      marks: widget.marks,
-                      ink: P.dark ? white : darkInk,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Tick labels: [pos] is in the same unit as the timeline's tick values.
-/// When space is short, keep [strong] first, then by [level] from high to low, and by order within a level.
-typedef TickMark = ({double pos, String text, bool strong, int level});
-
-/// Horizontal ticks.
-class TicksPainter extends CustomPainter {
-  TicksPainter({
-    required this.curX,
-    required this.from,
-    required this.to,
-    required this.ink,
-    this.hover = -1,
-    this.hoverT = 0,
-    this.hoverLabel = '',
-    this.marks,
-  });
-  final double curX, from, to, hoverT;
-  final int hover;
-  final String hoverLabel;
-  final List<TickMark>? marks;
-  final Color ink;
-
-  static const step = 11.5;
-
-  /// Matches the final Shelf Timeline (relative to the column bottom [base]):
-  /// hover text 0–12, triangle 12–18, a 6 gap, current column 24–44, tick labels from 54.
-  static const label = 12.0, arrow = 6.0, gap = 6.0, column = 20.0;
-  static const base = label + arrow + gap + column, height = base + 24;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final strong = Paint()..color = ink;
-    // Snap the current position to the nearest tick; the white column, triangle and bulge all follow it
-    final n = ((w - 3) / step).floor();
-    final ci = (curX / step).round().clamp(0, n);
-    final cx = ci * step;
-    for (var i = 0; i <= n; i++) {
-      final x = i * step;
-      final d = x - curX;
-      var h = 5 + 15 * math.exp(-(d * d) / (2 * 34 * 34));
-      var a = 0.28;
-      if (i == hover && i != ci) {
-        h += (20 - h) * hoverT;
-        a += (0.6 - a) * hoverT;
-      }
-      canvas.drawRSuperellipse(
-        RSuperellipse.fromRectAndRadius(
-          Rect.fromLTWH(x, base - (i == ci ? 20 : h), 3, i == ci ? 20 : h),
-          const Radius.circular(1.5),
-        ),
-        i == ci ? strong : (Paint()..color = ink.withValues(alpha: a)),
-      );
-    }
-    // Triangle 10×6, its tip [gap] above the top of the current column
-    const triTip = base - column - gap;
-    final tri = Path()
-      ..moveTo(cx - 3.5, triTip - arrow)
-      ..lineTo(cx + 6.5, triTip - arrow)
-      ..lineTo(cx + 1.5, triTip)
-      ..close();
-    canvas.drawPath(tri, strong);
-    // Time / album name above the pointer, on the line above the triangle
-    if (hoverT > 0 && hover != ci && hoverLabel.isNotEmpty) {
-      final tp = TextPainter(
-        text: cjkSpan(
-          hoverLabel,
-          ts(
-            11,
-            w: w600,
-            h: 12 / 11,
-            c: ink.withValues(alpha: 0.9 * hoverT),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-        ellipsis: '…',
-      )..layout(maxWidth: 240);
-      final hx = hover * step + 1.5;
-      final lx = (hx - tp.width / 2)
-          .clamp(0.0, math.max(0.0, w - tp.width))
-          .toDouble();
-      tp.paint(canvas, Offset(lx, label - tp.height));
-    }
-    final ms =
-        marks ??
-        [
-          for (var y = from.ceil(); y <= to; y++)
-            (pos: y.toDouble(), text: '$y', strong: false, level: 0),
-        ];
-    // Lay out every label's position first, then place them by priority, skipping any that collide with ones already placed
-    final laid = <(TickMark, TextPainter, double)>[];
-    for (final (i, m) in ms.indexed) {
-      final x = (m.pos - from) / (to - from) * (w - 3);
-      final tp = TextPainter(
-        text: cjkSpan(
-          m.text,
-          ts(
-            11,
-            w: m.strong ? w700 : w600,
-            h: 12 / 11,
-            c: ink.withValues(alpha: m.strong ? 1 : 0.4),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      var lx = x - tp.width / 2 + 1.5;
-      if (marks == null && i == 0) lx = 0;
-      if (marks == null && i == ms.length - 1) lx = w - tp.width;
-      laid.add((m, tp, lx.clamp(0.0, math.max(0.0, w - tp.width)).toDouble()));
-    }
-    final order = [for (var i = 0; i < laid.length; i++) i]
-      ..sort((a, b) {
-        final x = laid[a].$1, y = laid[b].$1;
-        if (x.strong != y.strong) return x.strong ? -1 : 1;
-        if (x.level != y.level) return y.level - x.level;
-        return a - b;
-      });
-    const minGap = 10.0;
-    final placed = <(double, double)>[];
-    for (final k in order) {
-      final (_, tp, lx) = laid[k];
-      final rx = lx + tp.width;
-      if (placed.any((p) => lx < p.$2 + minGap && rx > p.$1 - minGap)) {
-        continue;
-      }
-      placed.add((lx, rx));
-      tp.paint(canvas, Offset(lx, base + 10));
-    }
-  }
-
-  @override
-  bool shouldRepaint(TicksPainter old) =>
-      old.curX != curX ||
-      old.hover != hover ||
-      old.hoverT != hoverT ||
-      old.hoverLabel != hoverLabel ||
-      old.marks != marks ||
-      old.ink != ink;
 }
 
 // ═════════════ Songs ═════════════

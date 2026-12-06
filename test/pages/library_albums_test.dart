@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yesplaymusic/data.dart';
 import 'package:yesplaymusic/l10n/l10n.dart';
 import 'package:yesplaymusic/pages/library.dart';
+import 'package:yesplaymusic/pages/spine_shelf.dart';
 import 'package:yesplaymusic/state.dart';
 
 import 'pages_smoke_test.dart' show appFor, prepareEnv;
